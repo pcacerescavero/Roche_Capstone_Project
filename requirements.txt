@@ -1,0 +1,20 @@
+# Data Manipulation
+pandas
+polars
+
+# Numerical Computation
+numpy
+
+# Machine Learning
+scikit-learn
+
+# Visualization
+matplotlib
+seaborn
+
+# File Handling
+openpyxl
+pyarrow
+
+# Jupyter Notebook
+ipykernel
