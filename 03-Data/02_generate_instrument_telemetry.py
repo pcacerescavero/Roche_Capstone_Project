@@ -44,6 +44,9 @@ for _, row in workflow_df.iterrows():
         event_id += 1
         start_time += timedelta(minutes=duration)
 
+# Create directory if it doesn't exist
+os.makedirs(f"{os.getcwd()}/03-Data/Raw", exist_ok=True)
+
 # Save as parquet
 df = pd.DataFrame(rows)
 df.to_parquet(f"{cwd}/03-Data/Raw/instrument_telemetry.parquet", engine="pyarrow", index=False)

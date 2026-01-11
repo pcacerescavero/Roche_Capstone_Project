@@ -60,6 +60,9 @@ for reagent in REAGENTS:
             "linked_experiment_id": linked_exp
         })
 
+# Create directory if it doesn't exist
+os.makedirs(f"{os.getcwd()}/03-Data/Raw", exist_ok=True)
+
 # Saving to CSV
 df = pd.DataFrame(rows)
 df.to_parquet(f"{os.getcwd()}/3. Data Generation/Data/reagent_logs.parquet", engine = "pyarrow", index=False)

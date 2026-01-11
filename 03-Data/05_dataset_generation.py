@@ -168,7 +168,7 @@ workflow_agg = workflow_agg.with_columns([
 ])
 
 workflow_agg = workflow_agg.with_columns([
-    (pl.col("operational_risk_score") > 1.0)
+    (pl.col("operational_risk_score") > 0.75)
     .cast(pl.Int32)
     .alias("experiment_delayed") # Binary target label
 ])
@@ -176,6 +176,9 @@ workflow_agg = workflow_agg.with_columns([
 # --------------------------------
 # 9. Save final dataset
 # --------------------------------
+# Create directory if it doesn't exist
+os.makedirs(f"{cwd}/{processed_data_dir}", exist_ok=True)
+
 workflow_agg.write_parquet(
     f"{cwd}/{processed_data_dir}/experiment_risk_features.parquet"
 )

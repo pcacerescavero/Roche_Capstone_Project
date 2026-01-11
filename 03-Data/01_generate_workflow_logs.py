@@ -59,6 +59,9 @@ for _ in range(N_EXPERIMENTS):
 
         start_time = end_time
 
+# Create directory if it doesn't exist
+os.makedirs(f"{os.getcwd()}/03-Data/Raw", exist_ok=True)
+
 # Saving to CSV
 df = pd.DataFrame(rows)
 df.to_parquet(f"{os.getcwd()}/03-Data/Raw/workflow_logs.parquet", engine = "pyarrow", index=False)

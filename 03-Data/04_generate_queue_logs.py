@@ -22,6 +22,9 @@ for inst in INSTRUMENTS:
             "waiting_time_min": delay
         })
 
+# Create directory if it doesn't exist
+os.makedirs(f"{os.getcwd()}/03-Data/Raw", exist_ok=True)
+
 # Saving to CSV
 df = pd.DataFrame(rows)
 df.to_parquet(f"{os.getcwd()}/03-Data/Raw/queue_logs.parquet", engine = "pyarrow", index=False)
