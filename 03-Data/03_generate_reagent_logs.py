@@ -63,6 +63,6 @@ for reagent in REAGENTS:
 # Create directory if it doesn't exist
 os.makedirs(f"{os.getcwd()}/03-Data/Raw", exist_ok=True)
 
-# Saving to CSV
+# Save as parquet
 df = pd.DataFrame(rows)
-df.to_parquet(f"{os.getcwd()}/3. Data Generation/Data/reagent_logs.parquet", engine = "pyarrow", index=False)
+df.to_parquet(f"{cwd}/03-Data/Raw/reagent_logs.parquet", engine = "pyarrow", index=False)
