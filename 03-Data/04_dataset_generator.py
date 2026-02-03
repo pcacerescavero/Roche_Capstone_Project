@@ -34,6 +34,7 @@ workflow_agg = (
         pl.first("instrument_status").alias("instrument_status"),
         pl.first("priority_level").alias("priority_level"),
         pl.first("scientist_experience_level").alias("scientist_experience_level"),
+        pl.last("incident_type").alias("last_incident_type"),
 
         # --------------------
         # Core workflow stats
