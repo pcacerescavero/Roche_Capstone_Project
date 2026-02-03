@@ -19,7 +19,7 @@ for _, row in workflow_df.iterrows():
     
     # For simplicity, generate 5-10 telemetry events per experiment
     n_events = np.random.randint(5, 11)
-    start_time = row['step_start_time']  # start at first step
+    start_time = row['timestamp']  # start at first step
     
     for _ in range(n_events):
         event_type = np.random.choice(
