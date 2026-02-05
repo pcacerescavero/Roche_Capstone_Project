@@ -1,0 +1,9 @@
+column,dtype,missing_ratio,n_unique
+linked_experiment_id,object,0.021866666666666666,21402
+timestamp,datetime64[ns],0.0,11018
+__date__,object,0.0,491
+stock_level,int64,0.0,119
+__hour__,int32,0.0,24
+reagent_id,object,0.0,10
+__dow__,object,0.0,7
+out_of_stock,int64,0.0,2
