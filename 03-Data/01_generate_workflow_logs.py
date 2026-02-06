@@ -77,6 +77,12 @@ for _ in range(N_EXPERIMENTS):
 
         end_time = start_time + timedelta(minutes=actual)
 
+        N_STEPS_PER_TYPE = {
+            k: len(v) for k, v in STEP_TEMPLATES.items()
+        }
+
+        experiment_status = ("Finished" if i == N_STEPS_PER_TYPE[exp_type] else "Ongoing")
+
         rows.append({
             # Existing core fields
             "experiment_id": exp_id,
@@ -106,7 +112,10 @@ for _ in range(N_EXPERIMENTS):
             "timestamp": start_time,
             "day_of_week": start_time.strftime("%a"),
             "hour_of_day": start_time.hour,
-            "step_sequence_violation": int(sequence_violation)
+            "step_sequence_violation": int(sequence_violation),
+
+            # Experiment Status
+            "experiment_status": experiment_status
         })
 
         start_time = end_time

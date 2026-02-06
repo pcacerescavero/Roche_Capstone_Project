@@ -2,6 +2,9 @@ import polars as pl
 import numpy as np
 import os
 
+# --------------------------------
+# Paths
+# --------------------------------
 cwd = os.getcwd()
 raw_data_dir = "03-Data/Raw"
 processed_data_dir = "03-Data/Processed"
@@ -12,6 +15,7 @@ processed_data_dir = "03-Data/Processed"
 workflow = pl.read_parquet(f"{cwd}/{raw_data_dir}/workflow_logs.parquet")
 telemetry = pl.read_parquet(f"{cwd}/{raw_data_dir}/instrument_telemetry.parquet")
 reagents = pl.read_parquet(f"{cwd}/{raw_data_dir}/reagent_logs.parquet")
+queue = pl.read_parquet(f"{cwd}/{raw_data_dir}/queue_logs.parquet")
 
 # --------------------------------
 # 2. Workflow-based features
@@ -25,7 +29,7 @@ workflow_agg = (
     workflow.group_by("experiment_id")
     .agg([
         # --------------------
-        # Identifiers / context
+        # Context / identifiers
         # --------------------
         pl.first("experiment_type").alias("experiment_type"),
         pl.first("scientist_id").alias("scientist_id"),
@@ -33,11 +37,12 @@ workflow_agg = (
         pl.first("instrument_type").alias("instrument_type"),
         pl.first("instrument_status").alias("instrument_status"),
         pl.first("priority_level").alias("priority_level"),
-        pl.first("scientist_experience_level").alias("scientist_experience_level"),
+        pl.first("scientist_experience_level")
+            .alias("scientist_experience_level"),
         pl.last("incident_type").alias("last_incident_type"),
 
         # --------------------
-        # Core workflow stats
+        # Workflow performance
         # --------------------
         pl.count("step_order").alias("n_steps"),
         pl.sum("expected_duration").alias("total_expected_duration"),
@@ -47,35 +52,48 @@ workflow_agg = (
         pl.max("delay_ratio").alias("max_step_delay_ratio"),
         pl.std("delay_ratio").alias("delay_variance"),
 
-        (pl.col("delay_ratio") > 1.0).cast(pl.Int32).sum().alias("n_delayed_steps"),
-        (pl.col("delay_ratio") > 1.2).any().cast(pl.Int32).alias("has_major_delay"),
+        (pl.col("delay_ratio") > 1.0)
+            .cast(pl.Int32).sum()
+            .alias("n_delayed_steps"),
+
+        (pl.col("delay_ratio") > 1.2)
+            .any().cast(pl.Int32)
+            .alias("has_major_delay"),
 
         # --------------------
-        # Human + lab load
+        # Human & lab load
         # --------------------
         pl.mean("scientist_workload").alias("avg_scientist_workload"),
         pl.max("scientist_workload").alias("max_scientist_workload"),
         pl.mean("lab_occupancy_level").alias("avg_lab_occupancy"),
 
         # --------------------
-        # Incident signals
+        # Incidents
         # --------------------
-        pl.col("incident_flag").cast(pl.Int32).sum().alias("n_incidents"),
-        pl.col("incident_flag").any().cast(pl.Int32).alias("any_incident"),
+        pl.col("incident_flag")
+            .cast(pl.Int32).sum()
+            .alias("n_incidents"),
+
+        pl.col("incident_flag")
+            .any().cast(pl.Int32)
+            .alias("any_incident"),
 
         # --------------------
-        # Temporal signals
+        # Temporal
         # --------------------
         pl.mean("hour_of_day").alias("avg_hour_of_day"),
         pl.first("day_of_week").alias("day_of_week"),
 
         # --------------------
-        # Sequence integrity
+        # Integrity
         # --------------------
-        pl.sum("step_sequence_violation").alias("n_sequence_violations"),
+        pl.sum("step_sequence_violation")
+            .alias("n_sequence_violations"),
     ])
     .with_columns([
-        (pl.col("n_delayed_steps") / pl.col("n_steps")).alias("step_delay_fraction"),
+        (pl.col("n_delayed_steps") / pl.col("n_steps"))
+            .alias("step_delay_fraction"),
+
         (
             pl.col("total_actual_duration") /
             (pl.col("total_expected_duration") + 1)
@@ -97,12 +115,16 @@ telemetry_agg = (
         pl.max("error_flag").alias("any_instrument_error"),
 
         pl.when(pl.col("event_type") == "warmup")
-          .then(pl.col("duration_min")).otherwise(0).sum()
-          .alias("total_warmup_time_min"),
+            .then(pl.col("duration_min"))
+            .otherwise(0)
+            .sum()
+            .alias("total_warmup_time_min"),
 
         pl.when(pl.col("event_type") == "idle")
-          .then(pl.col("duration_min")).otherwise(0).sum()
-          .alias("total_idle_time_min"),
+            .then(pl.col("duration_min"))
+            .otherwise(0)
+            .sum()
+            .alias("total_idle_time_min"),
 
         pl.mean("temperature_c").alias("avg_temperature_c"),
         pl.std("temperature_c").alias("temperature_std"),
@@ -119,7 +141,35 @@ workflow_agg = workflow_agg.join(
 )
 
 # --------------------------------
-# 4. Reagent features
+# 4. Queue features (instrument-level)
+# --------------------------------
+queue_agg = (
+    queue.group_by("instrument_id")
+    .agg([
+        pl.mean("users_waiting").alias("avg_users_waiting"),
+        pl.max("users_waiting").alias("max_users_waiting"),
+        pl.mean("waiting_time_min").alias("avg_queue_wait_time_min"),
+        pl.mean("predicted_time_to_free_min")
+            .alias("avg_predicted_time_to_free_min"),
+
+        (pl.col("priority_level") == "Critical")
+            .cast(pl.Int32)
+            .mean()
+            .alias("frac_critical_priority_in_queue"),
+
+        (pl.col("queue_load_level") == "High")
+            .cast(pl.Int32)
+            .mean()
+            .alias("queue_high_load_fraction"),
+    ])
+)
+
+workflow_agg = workflow_agg.join(
+    queue_agg, on="instrument_id", how="left"
+)
+
+# --------------------------------
+# 5. Reagent features
 # --------------------------------
 reagents_exp = reagents.filter(
     pl.col("linked_experiment_id").is_not_null()
@@ -150,7 +200,7 @@ workflow_agg = workflow_agg.with_columns([
 ])
 
 # --------------------------------
-# 5. Missing value imputation
+# 6. Missing value imputation
 # --------------------------------
 numeric_cols = [
     c for c, t in zip(workflow_agg.columns, workflow_agg.dtypes)
@@ -177,7 +227,7 @@ for col in numeric_cols:
 workflow_agg = workflow_agg.with_columns(impute_exprs)
 
 # --------------------------------
-# 6. Derived interaction features
+# 7. Derived interaction features
 # --------------------------------
 workflow_agg = workflow_agg.with_columns([
     (pl.col("n_instrument_events") / (pl.col("n_steps") + 1))
@@ -185,27 +235,34 @@ workflow_agg = workflow_agg.with_columns([
 
     (pl.col("error_rate") * pl.col("workflow_overrun_ratio"))
         .alias("errors_x_overrun"),
+
+    (
+        pl.col("avg_predicted_time_to_free_min") / 60
+        * pl.col("workflow_overrun_ratio")
+    ).alias("queue_x_overrun"),
 ])
 
 # --------------------------------
-# 7. Target label (business-aligned)
+# 8. Target label (queue-aware risk)
 # --------------------------------
 workflow_agg = workflow_agg.with_columns([
     (
-        0.45 * pl.col("workflow_overrun_ratio") +
-        0.35 * pl.col("error_rate") +
-        0.20 * pl.col("any_reagent_issue")
+        0.25 * pl.col("workflow_overrun_ratio") +
+        0.20 * pl.col("error_rate") +
+        0.10 * (pl.col("avg_predicted_time_to_free_min") / 60) +
+        0.20 * pl.col("any_reagent_issue") +
+        0.25 * pl.col("frac_critical_priority_in_queue")
     ).alias("operational_risk_score")
 ])
 
 workflow_agg = workflow_agg.with_columns([
-    (pl.col("operational_risk_score") > 0.6)
+    (pl.col("operational_risk_score") > 0.80)
         .cast(pl.Int32)
         .alias("experiment_at_risk")
 ])
 
 # --------------------------------
-# 8. Save final dataset
+# 9. Save final dataset
 # --------------------------------
 os.makedirs(f"{cwd}/{processed_data_dir}", exist_ok=True)
 
@@ -213,4 +270,4 @@ workflow_agg.write_parquet(
     f"{cwd}/{processed_data_dir}/experiment_risk_features.parquet"
 )
 
-print("Feature engineering complete - Final Version.")
+print("Feature engineering complete – Final dataset saved.")
