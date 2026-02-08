@@ -1,0 +1,10 @@
+boto3
+streamlit
+pandas
+plotly
+scikit-learn
+joblib
+mlflow
+pyodbc
+sqlalchemy
+typing-extensions>=4.7.1

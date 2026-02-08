@@ -1,0 +1,96 @@
+name: Deploy Lab Experiment Dashboard to Elastic Beanstalk
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "06-Deployment/Experiment_interface/**"
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      # --------------------------------------------------
+      # 1. Checkout code
+      # --------------------------------------------------
+      - name: Checkout code
+        uses: actions/checkout@v3
+
+      # --------------------------------------------------
+      # 2. Configure AWS credentials
+      # --------------------------------------------------
+      - name: Configure AWS
+        uses: aws-actions/configure-aws-credentials@v2
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ secrets.AWS_REGION }}
+
+      # --------------------------------------------------
+      # 3. Install EB CLI
+      # --------------------------------------------------
+      - name: Install Elastic Beanstalk CLI
+        run: |
+          pip install --upgrade awsebcli
+
+      # --------------------------------------------------
+      # 4. EB Init + Create App & Environment (idempotent)
+      # --------------------------------------------------
+      - name: EB Init, Create App & Environment
+        working-directory: 07-UI/streamlit_app
+        env:
+          AWS_REGION: ${{ secrets.AWS_REGION }}
+        run: |
+          eb init lab-experiment-dashboard \
+            --platform docker \
+            --region $AWS_REGION \
+            --quiet
+
+          # Create EB application if it does not exist
+          if ! aws elasticbeanstalk describe-applications \
+              --application-names lab-experiment-dashboard \
+              --region $AWS_REGION \
+              --query 'Applications[*].ApplicationName' \
+              --output text | grep -q lab-experiment-dashboard; then
+            aws elasticbeanstalk create-application \
+              --application-name lab-experiment-dashboard \
+              --region $AWS_REGION
+          fi
+
+          # Create EB environment if it does not exist
+          if ! aws elasticbeanstalk describe-environments \
+              --application-name lab-experiment-dashboard \
+              --environment-names lab-experiment-dashboard-env \
+              --region $AWS_REGION \
+              --query 'Environments[*].EnvironmentName' \
+              --output text | grep -q lab-experiment-dashboard-env; then
+            eb create lab-experiment-dashboard-env \
+              --platform docker \
+              --single \
+              --region $AWS_REGION \
+              --quiet
+          fi
+
+          eb use lab-experiment-dashboard-env --quiet
+
+      # --------------------------------------------------
+      # 5. Deploy application (Docker build happens here)
+      # --------------------------------------------------
+      - name: Deploy Streamlit Dashboard
+        working-directory: 07-UI/streamlit_app
+        run: |
+          eb deploy --staged --verbose
+
+      # --------------------------------------------------
+      # 6. Set EB Environment Variables
+      # --------------------------------------------------
+      - name: Configure EB Environment Variables
+        working-directory: 07-UI/streamlit_app
+        run: |
+          eb setenv \
+            AWS_DEFAULT_REGION=${{ secrets.AWS_REGION }} \
+            AWS_S3_BUCKET_NAME=${{ secrets.AWS_S3_BUCKET_NAME }} \
+            AWS_S3_GOLD_LAYER=${{ secrets.AWS_S3_GOLD_LAYER }} \
+            AWS_S3_DASHBOARD_FOLDER=${{ secrets.AWS_S3_GOLD_LAYER_DASHBOARD_DATA }}
