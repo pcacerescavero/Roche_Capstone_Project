@@ -86,7 +86,7 @@ jobs:
           aws ecr describe-repositories --repository-names $REPO_NAME || \
             aws ecr create-repository --repository-name $REPO_NAME
 
-          docker build -t $REPO_NAME 06-Deployment/Lambda_functions/send_risk_email
+          docker build -t $REPO_NAME 06-Deployment/Lambda_functions/send_email_alert
           docker tag $REPO_NAME $IMAGE_URI
           docker push $IMAGE_URI
 
