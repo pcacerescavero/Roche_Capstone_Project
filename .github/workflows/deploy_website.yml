@@ -3,7 +3,7 @@ name: Deploy Lab Experiment Dashboard to Elastic Beanstalk
 on:
   push:
     branches:
-      - main
+      - master
     paths:
       - "06-Deployment/Experiment_interface/**"
 
