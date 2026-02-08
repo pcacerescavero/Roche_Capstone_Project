@@ -4,8 +4,6 @@ on:
   push:
     branches:
       - master
-    paths:
-      - "06-Deployment/Experiment_interface/**"
 
 jobs:
   deploy:
@@ -76,7 +74,7 @@ jobs:
           eb use lab-experiment-dashboard-env --quiet
 
       # --------------------------------------------------
-      # 5. Deploy application (Docker build happens here)
+      # 5. Deploy application (Docker image) to EB environment
       # --------------------------------------------------
       - name: Deploy Streamlit Dashboard
         working-directory: 07-UI/streamlit_app
