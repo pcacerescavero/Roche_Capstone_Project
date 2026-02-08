@@ -72,7 +72,6 @@ jobs:
             eb create lab-experiment-dashboard-env-lb \
               --platform docker \
               --elb-type application \
-              --single \
               --region $AWS_REGION \
               --quiet
           fi
