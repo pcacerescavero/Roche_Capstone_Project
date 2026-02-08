@@ -1,10 +1,22 @@
-boto3
-streamlit
-pandas
-plotly
-scikit-learn
-joblib
+# Database and Dashboard dependencies
 mlflow
 pyodbc
 sqlalchemy
+
+# Data Manipulation and Visualization
+polars
+pandas
+plotly
+
+# Machine Learning and Model Management
+scikit-learn
+joblib
+
+# AWS SDK for Python (for S3 interactions)
+boto3
+
+# Web framework for dashboard
+streamlit
+
+# For type hints
 typing-extensions>=4.7.1
