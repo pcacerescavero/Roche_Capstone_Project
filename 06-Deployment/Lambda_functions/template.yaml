@@ -184,8 +184,8 @@ Resources:
           AWS_S3_GOLD_LAYER_PREDICTIONS: !Ref GoldPredictionsFolder
 
           SENDGRID_API_KEY: !Ref SendGridApiKey
-          EMAIL_FROM: !Ref EmailFrom
-          EMAIL_TO: !Ref EmailTo
+          AWS_EMAIL_FROM: !Ref EmailFrom
+          AWS_EMAIL_TO: !Ref EmailTo
 
   # ----------------------------------------------------------
   # EventBridge rule: Raw → Consolidate
