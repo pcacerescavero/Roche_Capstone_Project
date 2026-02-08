@@ -1,5 +1,4 @@
 import os
-import re
 import boto3
 import polars as pl
 import pandas as pd
@@ -31,34 +30,36 @@ PREFIX = f"{GOLD_LAYER}/{DASHBOARD_FOLDER}/"
 # --------------------------------------------------
 @st.cache_data(ttl=300)
 def get_latest_dashboard_file():
+    """
+    Returns (last_modified_datetime, s3_key) for the most recent parquet file
+    in the Gold dashboard folder.
+    """
     response = s3.list_objects_v2(
         Bucket=BUCKET,
         Prefix=PREFIX
     )
 
-    pattern = re.compile(r"open_experiment_predictions.parquet")
-    files = []
+    contents = response.get("Contents", [])
+    parquet_files = [
+        obj for obj in contents
+        if obj["Key"].endswith(".parquet")
+    ]
 
-    for obj in response.get("Contents", []):
-        match = pattern.search(obj["Key"])
-        if match:
-            date = datetime.strptime(match.group(1), "%Y%m%d")
-            files.append((date, obj["Key"]))
-
-    if not files:
-        st.error("No dashboard prediction files found in the Gold Layer!")
+    if not parquet_files:
+        st.error("No parquet files found in the Gold dashboard folder.")
         st.stop()
 
-    files.sort(reverse=True)
-    return files[0]
+    latest_obj = max(parquet_files, key=lambda x: x["LastModified"])
+
+    return latest_obj["LastModified"], latest_obj["Key"]
 
 
 @st.cache_data(ttl=300)
 def load_data():
-    report_date, key = get_latest_dashboard_file()
+    last_modified, key = get_latest_dashboard_file()
     obj = s3.get_object(Bucket=BUCKET, Key=key)
     df = pl.read_parquet(obj["Body"])
-    return report_date, df
+    return last_modified, df
 
 
 def generate_insights(df):
@@ -78,7 +79,7 @@ def generate_insights(df):
 # --------------------------------------------------
 # Load data
 # --------------------------------------------------
-report_date, df = load_data()
+last_updated, df = load_data()
 
 total, at_risk, avg_risk, top_driver = generate_insights(df)
 
@@ -94,7 +95,9 @@ top_risk = (
 # HEADER
 # --------------------------------------------------
 st.title("🧪 Lab Experiment Risk Dashboard")
-st.caption(f"Latest update: **{report_date.strftime('%Y-%m-%d')}**")
+st.caption(
+    f"Latest update: **{last_updated.strftime('%Y-%m-%d %H:%M:%S UTC')}**"
+)
 
 # --------------------------------------------------
 # KPI ROW
