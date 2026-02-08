@@ -1,0 +1,12 @@
+# Data Manipulation
+numpy
+pandas
+polars
+
+# Database
+boto3
+sqlalchemy
+pyarrow
+
+# Email API
+sendgrid

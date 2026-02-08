@@ -48,6 +48,26 @@ Parameters:
   SilverExperimentsFolder:
     Type: String
 
+  SendRiskEmailImageUri:
+    Type: String
+    Description: ECR image URI for Gold → Email Lambda
+
+  GoldLayerPrefix:
+    Type: String
+    Description: S3 prefix for Gold layer
+
+  GoldPredictionsFolder:
+    Type: String
+    Description: Folder containing prediction parquet files
+
+  EmailFrom:
+    Type: String
+    Description: Sender email address
+
+  EmailTo:
+    Type: String
+    Description: Comma-separated list of recipients
+
 # ------------------------------------------------------------
 # Resources
 # ------------------------------------------------------------
@@ -142,6 +162,27 @@ Resources:
           ML_API_URL: !Ref MLApiUrl
 
   # ----------------------------------------------------------
+  # Lambda 3: Gold → Send Risk Email (SendGrid)
+  # ----------------------------------------------------------
+  SendRiskEmailFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: send-risk-email
+      PackageType: Image
+      ImageUri: !Ref SendRiskEmailImageUri
+      Role: !GetAtt LabMLOpsLambdaExecutionRole.Arn
+
+      Environment:
+        Variables:
+          AWS_S3_BUCKET_NAME: !Ref AWSS3Bucket
+          AWS_S3_GOLD_LAYER: !Ref GoldLayerPrefix
+          AWS_S3_GOLD_PREDICTIONS_FOLDER: !Ref GoldPredictionsFolder
+
+          SENDGRID_API_KEY: !Ref SendGridApiKey
+          EMAIL_FROM: !Ref EmailFrom
+          EMAIL_TO: !Ref EmailTo
+
+  # ----------------------------------------------------------
   # EventBridge rule: Raw → Consolidate
   # ----------------------------------------------------------
   RawToSilverRule:
@@ -202,6 +243,37 @@ Resources:
       Action: lambda:InvokeFunction
       Principal: events.amazonaws.com
       SourceArn: !GetAtt SilverToInferenceRule.Arn
+
+  # ----------------------------------------------------------
+  # EventBridge: Gold predictions → Email
+  # ----------------------------------------------------------
+  GoldToEmailRule:
+    Type: AWS::Events::Rule
+    Properties:
+      EventPattern:
+        source:
+          - aws.s3
+        detail-type:
+          - Object Created
+        detail:
+          bucket:
+            name:
+              - !Ref AWSS3Bucket
+          object:
+            key:
+              prefix:
+                - !Sub "${GoldLayerPrefix}/${GoldPredictionsFolder}/"
+      Targets:
+        - Arn: !GetAtt SendRiskEmailFunction.Arn
+          Id: SendRiskEmailTarget
+
+  GoldToEmailPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref SendRiskEmailFunction
+      Action: lambda:InvokeFunction
+      Principal: events.amazonaws.com
+      SourceArn: !GetAtt GoldToEmailRule.Arn
 
 # ------------------------------------------------------------
 # Outputs

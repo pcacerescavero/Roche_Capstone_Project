@@ -74,8 +74,26 @@ jobs:
 
           echo "image_uri=${IMAGE_URI}" >> $GITHUB_OUTPUT
 
+      # --------------------------------------------------
+      # 7. Build & push SendRiskEmail Lambda Image
+      # --------------------------------------------------
+      - name: Build SendRiskEmail Lambda Image
+        id: sendemail
+        run: |
+          REPO_NAME=send-risk-email
+          IMAGE_URI="${{ secrets.AWS_ACCOUNT_ID }}.dkr.ecr.${{ secrets.AWS_REGION }}.amazonaws.com/$REPO_NAME:${IMAGE_TAG}"
+
+          aws ecr describe-repositories --repository-names $REPO_NAME || \
+            aws ecr create-repository --repository-name $REPO_NAME
+
+          docker build -t $REPO_NAME 06-Deployment/Lambda_functions/send_risk_email
+          docker tag $REPO_NAME $IMAGE_URI
+          docker push $IMAGE_URI
+
+          echo "image_uri=$IMAGE_URI" >> $GITHUB_OUTPUT
+
       # -------------------------------------------------
-      # 7. Deploy SAM stack
+      # 8. Deploy SAM stack
       # -------------------------------------------------
       - name: Deploy SAM Stack
         run: |
@@ -90,10 +108,16 @@ jobs:
               MLApiUrl=${{ secrets.ML_API_URL }} \
               ConsolidateDatasetImageUri=${{ steps.consolidate.outputs.image_uri }} \
               RunInferenceImageUri=${{ steps.inference.outputs.image_uri }} \
+              SendRiskEmailImageUri=${{ steps.sendemail.outputs.image_uri }} \
               BronzeLayerPrefix=${{ secrets.AWS_S3_BRONZE_LAYER }} \
               BronzeWorkflowFolder=${{ secrets.AWS_S3_BRONZE_LAYER_WORKFLOWS }} \
               BronzeTelemetryFolder=${{ secrets.AWS_S3_BRONZE_LAYER_INSTRUMENTS }} \
               BronzeReagentsFolder=${{ secrets.AWS_S3_BRONZE_LAYER_REAGENTS }} \
               BronzeQueueFolder=${{ secrets.AWS_S3_BRONZE_LAYER_QUEUE }} \
               SilverLayerPrefix=${{ secrets.AWS_S3_SILVER_LAYER }} \
-              SilverExperimentsFolder=${{ secrets.AWS_S3_SILVER_LAYER_EXPERIMENTS }}
+              SilverExperimentsFolder=${{ secrets.AWS_S3_SILVER_LAYER_EXPERIMENTS }} \
+              GoldLayerPrefix=${{ secrets.AWS_S3_GOLD_LAYER }} \
+              GoldPredictionsFolder=${{ secrets.AWS_S3_GOLD_LAYER_PREDICTIONS }} \
+              EmailFrom=${{ secrets.AWS_EMAIL_FROM }} \
+              EmailTo=${{ secrets.AWS_EMAIL_TO }} \
+              SendGridApiKey=${{ secrets.SENDGRID_API_KEY }}
