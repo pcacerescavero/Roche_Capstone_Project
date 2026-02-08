@@ -68,6 +68,11 @@ Parameters:
     Type: String
     Description: Comma-separated list of recipients
 
+  SendGridApiKey:
+    Type: String
+    Description: SendGrid API key for email notifications
+    NoEcho: true
+
 # ------------------------------------------------------------
 # Resources
 # ------------------------------------------------------------
