@@ -2,7 +2,7 @@ AWSTemplateFormatVersion: "2010-09-09"
 Transform: AWS::Serverless-2016-10-31
 Description: >
   Lab Experiment MLOps – Lambda stack
-  (Raw → Silver consolidation + inference trigger)
+  (Raw → Silver consolidation + inference trigger via EventBridge)
 
 # ------------------------------------------------------------
 # Global Lambda defaults
@@ -13,10 +13,9 @@ Globals:
     MemorySize: 512
 
 # ------------------------------------------------------------
-# Parameters (injected from GitHub Actions / Secrets)
+# Parameters (from GitHub Actions / Secrets)
 # ------------------------------------------------------------
 Parameters:
-  # Image URIs
   ConsolidateDatasetImageUri:
     Type: String
     Description: ECR image URI for Raw → Silver Lambda
@@ -25,44 +24,29 @@ Parameters:
     Type: String
     Description: ECR image URI for Silver → Inference Lambda
 
-  # Core resources
   AWSS3Bucket:
     Type: String
-    Description: Main S3 bucket for lab experiment data
+    Description: Existing S3 bucket for lab experiment data
 
   MLApiUrl:
     Type: String
-    Description: URL of inference API (EC2 / ECS)
+    Description: URL of inference API
 
-  # Bronze / Raw layer
   BronzeLayerPrefix:
     Type: String
-    Description: S3 prefix for Bronze layer
-
   BronzeWorkflowFolder:
     Type: String
-    Description: Workflow logs folder
-
   BronzeTelemetryFolder:
     Type: String
-    Description: Telemetry folder
-
   BronzeReagentsFolder:
     Type: String
-    Description: Reagents folder
-
   BronzeQueueFolder:
     Type: String
-    Description: Queue logs folder
 
-  # Silver layer
   SilverLayerPrefix:
     Type: String
-    Description: S3 prefix for Silver layer
-
   SilverExperimentsFolder:
     Type: String
-    Description: Folder for consolidated experiments
 
 # ------------------------------------------------------------
 # Resources
@@ -70,20 +54,11 @@ Parameters:
 Resources:
 
   # ----------------------------------------------------------
-  # S3 bucket (data bucket – NOT SAM artifact bucket)
-  # ----------------------------------------------------------
-  LabExperimentBucket:
-    Type: AWS::S3::Bucket
-    Properties:
-      BucketName: !Ref AWSS3Bucket
-
-  # ----------------------------------------------------------
-  # IAM Role shared by both Lambdas
+  # IAM Role
   # ----------------------------------------------------------
   LabMLOpsLambdaExecutionRole:
     Type: AWS::IAM::Role
     Properties:
-      RoleName: LabMLOpsLambdaExecutionRole
       AssumeRolePolicyDocument:
         Version: "2012-10-17"
         Statement:
@@ -118,7 +93,7 @@ Resources:
                 Resource: "*"
 
   # ----------------------------------------------------------
-  # Lambda 1: Raw → Silver (Consolidate dataset)
+  # Lambda 1: Raw → Silver
   # ----------------------------------------------------------
   ConsolidateDatasetFunction:
     Type: AWS::Serverless::Function
@@ -131,30 +106,16 @@ Resources:
       Environment:
         Variables:
           AWS_S3_BUCKET_NAME: !Ref AWSS3Bucket
-
           AWS_S3_BRONZE_LAYER: !Ref BronzeLayerPrefix
           AWS_S3_BRONZE_LAYER_WORKFLOW: !Ref BronzeWorkflowFolder
           AWS_S3_BRONZE_LAYER_TELEMETRY: !Ref BronzeTelemetryFolder
           AWS_S3_BRONZE_LAYER_REAGENTS: !Ref BronzeReagentsFolder
           AWS_S3_BRONZE_LAYER_QUEUE: !Ref BronzeQueueFolder
-
           AWS_S3_SILVER_LAYER: !Ref SilverLayerPrefix
           AWS_S3_SILVER_LAYER_EXPERIMENTS: !Ref SilverExperimentsFolder
 
-      Events:
-        RawDataUpload:
-          Type: S3
-          Properties:
-            Bucket: !Ref LabExperimentBucket
-            Events: s3:ObjectCreated:*
-            Filter:
-              S3Key:
-                Rules:
-                  - Name: prefix
-                    Value: !Sub "${BronzeLayerPrefix}/"
-
   # ----------------------------------------------------------
-  # Lambda 2: Silver → Inference trigger
+  # Lambda 2: Silver → Inference
   # ----------------------------------------------------------
   RunInferenceFunction:
     Type: AWS::Serverless::Function
@@ -172,26 +133,73 @@ Resources:
           AWS_S3_GOLD_LAYER: gold
           ML_API_URL: !Ref MLApiUrl
 
-      Events:
-        SilverDataUpdate:
-          Type: S3
-          Properties:
-            Bucket: !Ref LabExperimentBucket
-            Events: s3:ObjectCreated:*
-            Filter:
-              S3Key:
-                Rules:
-                  - Name: prefix
-                    Value: !Sub "${SilverLayerPrefix}/${SilverExperimentsFolder}/"
+  # ----------------------------------------------------------
+  # EventBridge rule: Raw → Consolidate
+  # ----------------------------------------------------------
+  RawToSilverRule:
+    Type: AWS::Events::Rule
+    Properties:
+      EventPattern:
+        source:
+          - aws.s3
+        detail-type:
+          - Object Created
+        detail:
+          bucket:
+            name:
+              - !Ref AWSS3Bucket
+          object:
+            key:
+              prefix:
+                - !Sub "${BronzeLayerPrefix}/"
+      Targets:
+        - Arn: !GetAtt ConsolidateDatasetFunction.Arn
+          Id: ConsolidateDatasetTarget
+
+  RawToSilverPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref ConsolidateDatasetFunction
+      Action: lambda:InvokeFunction
+      Principal: events.amazonaws.com
+      SourceArn: !GetAtt RawToSilverRule.Arn
+
+  # ----------------------------------------------------------
+  # EventBridge rule: Silver → Inference
+  # ----------------------------------------------------------
+  SilverToInferenceRule:
+    Type: AWS::Events::Rule
+    Properties:
+      EventPattern:
+        source:
+          - aws.s3
+        detail-type:
+          - Object Created
+        detail:
+          bucket:
+            name:
+              - !Ref AWSS3Bucket
+          object:
+            key:
+              prefix:
+                - !Sub "${SilverLayerPrefix}/${SilverExperimentsFolder}/"
+      Targets:
+        - Arn: !GetAtt RunInferenceFunction.Arn
+          Id: RunInferenceTarget
+
+  SilverToInferencePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref RunInferenceFunction
+      Action: lambda:InvokeFunction
+      Principal: events.amazonaws.com
+      SourceArn: !GetAtt SilverToInferenceRule.Arn
 
 # ------------------------------------------------------------
 # Outputs
 # ------------------------------------------------------------
 Outputs:
   ConsolidateDatasetFunctionName:
-    Description: Raw → Silver Lambda
     Value: !Ref ConsolidateDatasetFunction
-
   RunInferenceFunctionName:
-    Description: Silver → Inference Lambda
     Value: !Ref RunInferenceFunction
