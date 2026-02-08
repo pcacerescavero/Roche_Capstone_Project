@@ -11,7 +11,6 @@ Globals:
   Function:
     Timeout: 120
     MemorySize: 512
-    PackageType: Image
 
 # ------------------------------------------------------------
 # Parameters (values injected from GitHub Actions)
@@ -85,6 +84,7 @@ Resources:
     Type: AWS::Serverless::Function
     Properties:
       FunctionName: consolidate-dataset
+      PackageType: Image
       Role: !GetAtt LabMLOpsLambdaExecutionRole.Arn
       ImageUri: !Ref ConsolidateDatasetImageUri
 
@@ -118,6 +118,7 @@ Resources:
     Type: AWS::Serverless::Function
     Properties:
       FunctionName: run-inference
+      PackageType: Image
       Role: !GetAtt LabMLOpsLambdaExecutionRole.Arn
       ImageUri: !Ref RunInferenceImageUri
 
