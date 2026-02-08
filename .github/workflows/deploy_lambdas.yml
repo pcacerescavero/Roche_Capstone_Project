@@ -3,7 +3,7 @@ name: Build & Deploy Lambda Containers
 on:
   push:
     branches:
-      - main
+      - master
 
 jobs:
   deploy:
