@@ -37,7 +37,7 @@ jobs:
       # 4. EB Init + Create App & Environment (idempotent)
       # --------------------------------------------------
       - name: EB Init, Create App & Environment
-        working-directory: 07-UI/streamlit_app
+        working-directory: 06-Deployment/Experiment_interface
         env:
           AWS_REGION: ${{ secrets.AWS_REGION }}
         run: |
@@ -77,7 +77,7 @@ jobs:
       # 5. Deploy application (Docker image) to EB environment
       # --------------------------------------------------
       - name: Deploy Streamlit Dashboard
-        working-directory: 07-UI/streamlit_app
+        working-directory: 06-Deployment/Experiment_interface
         run: |
           eb deploy --staged --verbose
 
@@ -85,7 +85,7 @@ jobs:
       # 6. Set EB Environment Variables
       # --------------------------------------------------
       - name: Configure EB Environment Variables
-        working-directory: 07-UI/streamlit_app
+        working-directory: 06-Deployment/Experiment_interface
         run: |
           eb setenv \
             AWS_DEFAULT_REGION=${{ secrets.AWS_REGION }} \
