@@ -36,7 +36,7 @@ def get_latest_dashboard_file():
         Prefix=PREFIX
     )
 
-    pattern = re.compile(r"predictions_(\d{8})\.parquet")
+    pattern = re.compile(r"open_experiment_predictions.parquet")
     files = []
 
     for obj in response.get("Contents", []):
@@ -46,7 +46,7 @@ def get_latest_dashboard_file():
             files.append((date, obj["Key"]))
 
     if not files:
-        st.error("No dashboard prediction files found in the Gold layer.")
+        st.error("No dashboard prediction files found in the Gold Layer!")
         st.stop()
 
     files.sort(reverse=True)
