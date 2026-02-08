@@ -5,7 +5,7 @@ Description: >
   (Raw → Silver consolidation + inference trigger)
 
 # ------------------------------------------------------------
-# Global Lambda settings
+# Global Lambda defaults
 # ------------------------------------------------------------
 Globals:
   Function:
@@ -13,9 +13,10 @@ Globals:
     MemorySize: 512
 
 # ------------------------------------------------------------
-# Parameters (values injected from GitHub Actions)
+# Parameters (injected from GitHub Actions / Secrets)
 # ------------------------------------------------------------
 Parameters:
+  # Image URIs
   ConsolidateDatasetImageUri:
     Type: String
     Description: ECR image URI for Raw → Silver Lambda
@@ -24,6 +25,7 @@ Parameters:
     Type: String
     Description: ECR image URI for Silver → Inference Lambda
 
+  # Core resources
   AWSS3Bucket:
     Type: String
     Description: Main S3 bucket for lab experiment data
@@ -32,10 +34,48 @@ Parameters:
     Type: String
     Description: URL of inference API (EC2 / ECS)
 
+  # Bronze / Raw layer
+  BronzeLayerPrefix:
+    Type: String
+    Description: S3 prefix for Bronze layer
+
+  BronzeWorkflowFolder:
+    Type: String
+    Description: Workflow logs folder
+
+  BronzeTelemetryFolder:
+    Type: String
+    Description: Telemetry folder
+
+  BronzeReagentsFolder:
+    Type: String
+    Description: Reagents folder
+
+  BronzeQueueFolder:
+    Type: String
+    Description: Queue logs folder
+
+  # Silver layer
+  SilverLayerPrefix:
+    Type: String
+    Description: S3 prefix for Silver layer
+
+  SilverExperimentsFolder:
+    Type: String
+    Description: Folder for consolidated experiments
+
 # ------------------------------------------------------------
 # Resources
 # ------------------------------------------------------------
 Resources:
+
+  # ----------------------------------------------------------
+  # S3 bucket (data bucket – NOT SAM artifact bucket)
+  # ----------------------------------------------------------
+  LabExperimentBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Ref AWSS3Bucket
 
   # ----------------------------------------------------------
   # IAM Role shared by both Lambdas
@@ -85,31 +125,33 @@ Resources:
     Properties:
       FunctionName: consolidate-dataset
       PackageType: Image
-      Role: !GetAtt LabMLOpsLambdaExecutionRole.Arn
       ImageUri: !Ref ConsolidateDatasetImageUri
+      Role: !GetAtt LabMLOpsLambdaExecutionRole.Arn
 
       Environment:
         Variables:
           AWS_S3_BUCKET_NAME: !Ref AWSS3Bucket
-          AWS_S3_BRONZE_LAYER: raw
-          AWS_S3_BRONZE_LAYER_WORKFLOW: workflow_logs
-          AWS_S3_BRONZE_LAYER_TELEMETRY: device_events
-          AWS_S3_BRONZE_LAYER_REAGENTS: reagents
-          AWS_S3_BRONZE_LAYER_QUEUE: queue_logs
-          AWS_S3_SILVER_LAYER: silver
-          AWS_S3_SILVER_LAYER_EXPERIMENTS: experiments_consolidated
+
+          AWS_S3_BRONZE_LAYER: !Ref BronzeLayerPrefix
+          AWS_S3_BRONZE_LAYER_WORKFLOW: !Ref BronzeWorkflowFolder
+          AWS_S3_BRONZE_LAYER_TELEMETRY: !Ref BronzeTelemetryFolder
+          AWS_S3_BRONZE_LAYER_REAGENTS: !Ref BronzeReagentsFolder
+          AWS_S3_BRONZE_LAYER_QUEUE: !Ref BronzeQueueFolder
+
+          AWS_S3_SILVER_LAYER: !Ref SilverLayerPrefix
+          AWS_S3_SILVER_LAYER_EXPERIMENTS: !Ref SilverExperimentsFolder
 
       Events:
         RawDataUpload:
           Type: S3
           Properties:
-            Bucket: !Ref AWSS3Bucket
+            Bucket: !Ref LabExperimentBucket
             Events: s3:ObjectCreated:*
             Filter:
               S3Key:
                 Rules:
                   - Name: prefix
-                    Value: raw/
+                    Value: !Sub "${BronzeLayerPrefix}/"
 
   # ----------------------------------------------------------
   # Lambda 2: Silver → Inference trigger
@@ -119,14 +161,14 @@ Resources:
     Properties:
       FunctionName: run-inference
       PackageType: Image
-      Role: !GetAtt LabMLOpsLambdaExecutionRole.Arn
       ImageUri: !Ref RunInferenceImageUri
+      Role: !GetAtt LabMLOpsLambdaExecutionRole.Arn
 
       Environment:
         Variables:
           AWS_S3_BUCKET_NAME: !Ref AWSS3Bucket
-          AWS_S3_SILVER_LAYER: silver
-          AWS_S3_SILVER_LAYER_EXPERIMENTS: experiments_consolidated
+          AWS_S3_SILVER_LAYER: !Ref SilverLayerPrefix
+          AWS_S3_SILVER_LAYER_EXPERIMENTS: !Ref SilverExperimentsFolder
           AWS_S3_GOLD_LAYER: gold
           ML_API_URL: !Ref MLApiUrl
 
@@ -134,13 +176,13 @@ Resources:
         SilverDataUpdate:
           Type: S3
           Properties:
-            Bucket: !Ref AWSS3Bucket
+            Bucket: !Ref LabExperimentBucket
             Events: s3:ObjectCreated:*
             Filter:
               S3Key:
                 Rules:
                   - Name: prefix
-                    Value: silver/experiments_consolidated/
+                    Value: !Sub "${SilverLayerPrefix}/${SilverExperimentsFolder}/"
 
 # ------------------------------------------------------------
 # Outputs
