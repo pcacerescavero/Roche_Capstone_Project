@@ -27,16 +27,16 @@ jobs:
           aws-region: ${{ secrets.AWS_REGION }}
 
       # --------------------------------------------------
-      # 3. Install EB CLI
+      # 3. Install Elastic Beanstalk CLI
       # --------------------------------------------------
       - name: Install Elastic Beanstalk CLI
         run: |
           pip install --upgrade awsebcli
 
       # --------------------------------------------------
-      # 4. EB Init + Create App & Environment (idempotent)
+      # 4. EB Init + Create App & LOAD BALANCED Environment
       # --------------------------------------------------
-      - name: EB Init, Create App & Environment
+      - name: EB Init, Create App & Load-Balanced Environment
         working-directory: 06-Deployment/Experiment_interface
         env:
           AWS_REGION: ${{ secrets.AWS_REGION }}
@@ -46,7 +46,9 @@ jobs:
             --region $AWS_REGION \
             --quiet
 
-          # Create EB application if it does not exist
+          # --------------------------------------------------
+          # Create EB application if missing
+          # --------------------------------------------------
           if ! aws elasticbeanstalk describe-applications \
               --application-names lab-experiment-dashboard \
               --region $AWS_REGION \
@@ -57,24 +59,28 @@ jobs:
               --region $AWS_REGION
           fi
 
-          # Create EB environment if it does not exist
+          # --------------------------------------------------
+          # Create LOAD BALANCED environment (ALB) if missing
+          # --------------------------------------------------
           if ! aws elasticbeanstalk describe-environments \
               --application-name lab-experiment-dashboard \
-              --environment-names lab-experiment-dashboard-env \
+              --environment-names lab-experiment-dashboard-env-lb \
               --region $AWS_REGION \
               --query 'Environments[*].EnvironmentName' \
-              --output text | grep -q lab-experiment-dashboard-env; then
-            eb create lab-experiment-dashboard-env \
+              --output text | grep -q lab-experiment-dashboard-env-lb; then
+
+            eb create lab-experiment-dashboard-env-lb \
               --platform docker \
+              --elb-type application \
               --single \
               --region $AWS_REGION \
               --quiet
           fi
 
-          eb use lab-experiment-dashboard-env --quiet
+          eb use lab-experiment-dashboard-env-lb --quiet
 
       # --------------------------------------------------
-      # 5. Deploy application (Docker image) to EB environment
+      # 5. Deploy Streamlit Dashboard
       # --------------------------------------------------
       - name: Deploy Streamlit Dashboard
         working-directory: 06-Deployment/Experiment_interface
