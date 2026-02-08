@@ -1,0 +1,92 @@
+name: Build & Deploy Lambda Containers
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      # -------------------------------------------------
+      # 1. Checkout repository
+      # -------------------------------------------------
+      - name: Checkout repo
+        uses: actions/checkout@v3
+
+      # -------------------------------------------------
+      # 2. Configure AWS credentials
+      # -------------------------------------------------
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v3
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ secrets.AWS_REGION }}
+
+      # -------------------------------------------------
+      # 3. Login to Amazon ECR
+      # -------------------------------------------------
+      - name: Login to Amazon ECR
+        uses: aws-actions/amazon-ecr-login@v2
+
+      # -------------------------------------------------
+      # 4. Set commit SHA as image tag
+      # -------------------------------------------------
+      - name: Set image tag
+        run: echo "IMAGE_TAG=${GITHUB_SHA::8}" >> $GITHUB_ENV
+
+      # -------------------------------------------------
+      # 5. Build & push Consolidate Dataset Lambda image
+      # -------------------------------------------------
+      - name: Build Consolidate Dataset Lambda Image
+        id: consolidate
+        run: |
+          REPO_NAME=consolidate-dataset
+          IMAGE_URI="${{ secrets.AWS_ACCOUNT_ID }}.dkr.ecr.${{ secrets.AWS_REGION }}.amazonaws.com/${REPO_NAME}:${IMAGE_TAG}"
+
+          aws ecr describe-repositories --repository-names ${REPO_NAME} || \
+            aws ecr create-repository --repository-name ${REPO_NAME}
+
+          docker build -t ${REPO_NAME} 06-Deployment/Lambda_functions/consolidate_dataset
+          docker tag ${REPO_NAME}:latest ${IMAGE_URI}
+          docker push ${IMAGE_URI}
+
+          echo "image_uri=${IMAGE_URI}" >> $GITHUB_OUTPUT
+
+      # -------------------------------------------------
+      # 6. Build & push Run Inference Lambda image
+      # -------------------------------------------------
+      - name: Build Run Inference Lambda Image
+        id: inference
+        run: |
+          REPO_NAME=run-inference
+          IMAGE_URI="${{ secrets.AWS_ACCOUNT_ID }}.dkr.ecr.${{ secrets.AWS_REGION }}.amazonaws.com/${REPO_NAME}:${IMAGE_TAG}"
+
+          aws ecr describe-repositories --repository-names ${REPO_NAME} || \
+            aws ecr create-repository --repository-name ${REPO_NAME}
+
+          docker build -t ${REPO_NAME} 06-Deployment/Lambda_functions/run_inference
+          docker tag ${REPO_NAME}:latest ${IMAGE_URI}
+          docker push ${IMAGE_URI}
+
+          echo "image_uri=${IMAGE_URI}" >> $GITHUB_OUTPUT
+
+      # -------------------------------------------------
+      # 7. Deploy SAM stack
+      # -------------------------------------------------
+      - name: Deploy SAM Stack
+        run: |
+          sam deploy \
+            --stack-name LabExperimentMLOpsStack \
+            --template-file 06-Deployment/Lambda_functions/template.yaml \
+            --capabilities CAPABILITY_NAMED_IAM \
+            --s3-bucket ${{ secrets.AWS_SAM_ARTIFACT_BUCKET }} \
+            --resolve-image-repos \
+            --parameter-overrides \
+              AWSS3Bucket=${{ secrets.AWS_S3_BUCKET_NAME }} \
+              MLApiUrl=${{ secrets.ML_API_URL }} \
+              ConsolidateDatasetImageUri=${{ steps.consolidate.outputs.image_uri }} \
+              RunInferenceImageUri=${{ steps.inference.outputs.image_uri }}
