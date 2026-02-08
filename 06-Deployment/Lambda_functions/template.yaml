@@ -181,7 +181,7 @@ Resources:
         Variables:
           AWS_S3_BUCKET_NAME: !Ref AWSS3Bucket
           AWS_S3_GOLD_LAYER: !Ref GoldLayerPrefix
-          AWS_S3_GOLD_PREDICTIONS_FOLDER: !Ref GoldPredictionsFolder
+          AWS_S3_GOLD_LAYER_PREDICTIONS: !Ref GoldPredictionsFolder
 
           SENDGRID_API_KEY: !Ref SendGridApiKey
           EMAIL_FROM: !Ref EmailFrom
