@@ -1,0 +1,1 @@
+timestamp,instrument_id,users_waiting,booking_time,actual_start_time,waiting_time_min,priority_level,predicted_time_to_free_min,queue_load_level

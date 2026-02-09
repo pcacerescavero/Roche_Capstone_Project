@@ -1,0 +1,12 @@
+,value
+rows_total,120000.0
+cols_total,11.0
+rows_with_any_missing_pct,0.0
+duplicate_fullrow_pct,0.0
+negative_waiting_time_min_pct,0.0
+negative_computed_wait_min_pct,0.0
+wait_diff_abs_gt_5min_pct,0.0
+users_waiting_negative_pct,0.0
+users_waiting_p99,8.0
+waiting_time_min_p99,533.3088809668193
+predicted_time_to_free_min_p99,531.3051585836408

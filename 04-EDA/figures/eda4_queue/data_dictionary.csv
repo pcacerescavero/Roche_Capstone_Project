@@ -1,0 +1,12 @@
+column,dtype,n_missing,missing_pct,n_unique
+timestamp,datetime64[ns],0,0.0,95997
+instrument_id,string,0,0.0,15
+users_waiting,int64,0,0.0,14
+booking_time,datetime64[ns],0,0.0,95997
+actual_start_time,datetime64[ns],0,0.0,119979
+waiting_time_min,float64,0,0.0,116857
+priority_level,string,0,0.0,4
+predicted_time_to_free_min,float64,0,0.0,114037
+queue_load_level,string,0,0.0,3
+computed_wait_min,float64,0,0.0,116855
+wait_diff_min,float64,0,0.0,109281

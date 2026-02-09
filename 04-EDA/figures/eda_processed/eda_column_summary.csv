@@ -37,6 +37,12 @@ temperature_std,float64,50000,0,0.0,50000,100.0,False,False,False
 temperature_range,float64,50000,0,0.0,50000,100.0,False,False,False
 avg_humidity_pct,float64,50000,0,0.0,50000,100.0,False,False,False
 humidity_std,float64,50000,0,0.0,50000,100.0,False,False,False
+avg_users_waiting,float64,50000,0,0.0,15,0.03,False,False,False
+max_users_waiting,float64,50000,0,0.0,4,0.01,False,False,False
+avg_queue_wait_time_min,float64,50000,0,0.0,15,0.03,False,False,False
+avg_predicted_time_to_free_min,float64,50000,0,0.0,15,0.03,False,False,False
+frac_critical_priority_in_queue,float64,50000,0,0.0,13,0.03,False,False,False
+queue_high_load_fraction,float64,50000,0,0.0,15,0.03,False,False,False
 n_reagents_used,uint32,50000,0,0.0,4,0.01,False,False,False
 min_reagent_stock,float64,50000,0,0.0,119,0.24,False,False,False
 stock_volatility,float64,50000,0,0.0,1215,2.43,False,False,False
@@ -44,5 +50,6 @@ n_stockout_events,float64,50000,0,0.0,1,0.0,True,False,False
 any_reagent_issue,float64,50000,0,0.0,1,0.0,True,False,False
 events_per_step,float64,50000,0,0.0,16,0.03,False,False,False
 errors_x_overrun,float64,50000,0,0.0,34115,68.23,False,False,False
+queue_x_overrun,float64,50000,0,0.0,50000,100.0,False,False,False
 operational_risk_score,float64,50000,0,0.0,50000,100.0,False,False,False
 experiment_at_risk,int32,50000,0,0.0,2,0.0,False,False,True
