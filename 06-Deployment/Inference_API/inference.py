@@ -11,10 +11,10 @@ logging.basicConfig(level=logging.INFO)
 # --------------------------------------------------
 # Environment variables
 # --------------------------------------------------
-S3_BUCKET = os.environ["AWS_S3_BUCKET_NAME"]
+S3_BUCKET = os.getenv("AWS_S3_BUCKET_NAME")
 
-ML_MODELS_PREFIX = os.environ["AWS_S3_ML_FOLDER"] + "/models"
-PREPROCESSORS_PREFIX = os.environ["AWS_S3_ML_FOLDER"] + "/preprocessors"
+ML_MODELS_PREFIX = os.getenv("AWS_S3_ML_FOLDER") + "/models"
+PREPROCESSORS_PREFIX = os.getenv("AWS_S3_ML_FOLDER") + "/preprocessors"
 
 s3 = boto3.client("s3")
 

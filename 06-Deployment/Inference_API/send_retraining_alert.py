@@ -10,9 +10,9 @@ logging.basicConfig(level=logging.INFO)
 # --------------------------------------------------
 # Environment variables
 # --------------------------------------------------
-SENDGRID_API_KEY = os.environ["SENDGRID_API_KEY"]
-EMAIL_FROM = os.environ["ALERT_EMAIL_FROM"]
-EMAIL_TO = os.environ["ALERT_EMAIL_TO"]
+SENDGRID_API_KEY = os.getenv("SENDGRID_API_KEY")
+EMAIL_FROM = os.getenv("ALERT_EMAIL_FROM")
+EMAIL_TO = os.getenv("ALERT_EMAIL_TO")
 
 # --------------------------------------------------
 # HTML builder

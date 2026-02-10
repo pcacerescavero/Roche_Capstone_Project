@@ -32,18 +32,18 @@ logging.basicConfig(level=logging.INFO)
 # --------------------------------------------------
 # Environment
 # --------------------------------------------------
-S3_BUCKET = os.environ["AWS_S3_BUCKET_NAME"]
+S3_BUCKET = os.getenv("AWS_S3_BUCKET_NAME")
 
-MLFLOW_TRACKING_URI = os.environ["MLFLOW_TRACKING_URI"]
+MLFLOW_TRACKING_URI = os.getenv("MLFLOW_TRACKING_URI")
 EXPERIMENT_NAME = os.getenv("MLFLOW_EXPERIMENT_NAME", "LabExperimentRisk")
 
-MLFLOW_ARTIFACT_PREFIX = os.environ["AWS_S3_ML_FOLDER"] + "/" + os.environ["AWS_S3_MLFLOW_ARTIFACTS_PREFIX"]
+MLFLOW_ARTIFACT_PREFIX = os.getenv("AWS_S3_ML_FOLDER") + "/" + os.getenv("AWS_S3_MLFLOW_ARTIFACTS_PREFIX")
 
-GOLD_LAYER = os.environ["AWS_S3_GOLD_LAYER"]
-VAR_IMP_FOLDER = os.environ["AWS_S3_GOLD_VARIABLE_IMPORTANCE"]
+GOLD_LAYER = os.getenv("AWS_S3_GOLD_LAYER")
+VAR_IMP_FOLDER = os.getenv("AWS_S3_GOLD_VARIABLE_IMPORTANCE")
 
-ML_MODELS_PREFIX = os.environ["AWS_S3_ML_FOLDER"] + "/models"
-PREPROCESSORS_PREFIX = os.environ["AWS_S3_ML_FOLDER"] + "/preprocessors"
+ML_MODELS_PREFIX = os.getenv("AWS_S3_ML_FOLDER") + "/models"
+PREPROCESSORS_PREFIX = os.getenv("AWS_S3_ML_FOLDER") + "/preprocessors"
 
 s3 = boto3.client("s3")
 

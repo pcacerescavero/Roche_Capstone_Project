@@ -22,18 +22,18 @@ app = Flask(__name__)
 # --------------------------------------------------
 # Environment variables
 # --------------------------------------------------
-S3_BUCKET = os.environ["AWS_S3_BUCKET_NAME"]
+S3_BUCKET = os.getenv("AWS_S3_BUCKET_NAME")
 
-SILVER_FOLDER = os.environ["AWS_S3_SILVER_LAYER_FOLDER"]
-SILVER_DATA_FOLDER = os.environ["AWS_S3_SILVER_LAYER_DATA_FOLDER"]
+SILVER_FOLDER = os.getenv("AWS_S3_SILVER_LAYER_FOLDER")
+SILVER_DATA_FOLDER = os.getenv("AWS_S3_SILVER_LAYER_DATA_FOLDER")
 SILVER_PREFIX = SILVER_FOLDER + "/" + SILVER_DATA_FOLDER
 
-ARCHIVE_PREFIX = os.environ["AWS_S3_ARCHIVE_LAYER"]
+ARCHIVE_PREFIX = os.getenv("AWS_S3_ARCHIVE_LAYER")
 
-GOLD_FOLDER = os.environ["AWS_S3_GOLD_LAYER"]
-GOLD_PREDICTIONS_FOLDER = os.environ["AWS_S3_GOLD_LAYER_PREDICTIONS"]
+GOLD_FOLDER = os.getenv("AWS_S3_GOLD_LAYER")
+GOLD_PREDICTIONS_FOLDER = os.getenv("AWS_S3_GOLD_LAYER_PREDICTIONS")
 
-ML_MODELS_PREFIX = os.environ["AWS_S3_ML_FOLDER"]
+ML_MODELS_PREFIX = os.getenv("AWS_S3_ML_FOLDER")
 
 s3 = boto3.client("s3")
 
