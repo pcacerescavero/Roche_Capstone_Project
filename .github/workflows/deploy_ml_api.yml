@@ -3,7 +3,7 @@ name: Deploy Lab Experiment Inference API
 on:
   push:
     branches:
-      - main
+      - master
 
 jobs:
   deploy:
