@@ -7,6 +7,7 @@ numpy
 
 # Machine Learning
 scikit-learn
+xgboost
 
 # Visualization
 matplotlib
@@ -18,3 +19,9 @@ pyarrow
 
 # Jupyter Notebook
 ipykernel
+
+# Model Persistence
+joblib
+
+# API Development
+fLask

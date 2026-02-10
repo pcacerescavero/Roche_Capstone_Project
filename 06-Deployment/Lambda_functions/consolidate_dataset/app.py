@@ -5,6 +5,7 @@ import boto3
 import polars as pl
 import numpy as np
 import os
+from datetime import datetime
 
 # --------------------------------
 # AWS Clients
@@ -297,13 +298,15 @@ def lambda_handler(event, context):
     # --------------------------------
     # 8. Save to Silver layer
     # --------------------------------
-    output_file = f"{TMP_DIR}/experiments_consolidated.parquet"
+    date_str = datetime.now().strftime("%Y%m%d")
+
+    output_file = f"{TMP_DIR}/experiments_consolidated_{date_str}.parquet"
     workflow_agg.write_parquet(output_file)
 
     s3.upload_file(
         output_file,
         BUCKET_NAME,
-        f"{SILVER_S3_PREFIX}/experiments_consolidated.parquet",
+        f"{SILVER_S3_PREFIX}/experiments_consolidated_{date_str}.parquet",
     )
 
     print("Silver dataset successfully written")

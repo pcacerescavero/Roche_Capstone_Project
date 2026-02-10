@@ -140,3 +140,4 @@ __azurite_db*__.json
 
 # Other Data Files
 *.pptx
+.pem
