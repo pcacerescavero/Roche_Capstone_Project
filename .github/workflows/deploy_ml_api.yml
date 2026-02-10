@@ -49,7 +49,7 @@ jobs:
       # --------------------------------------------------
       - name: Build Docker image
         run: |
-          docker build -t lab-experiment-api 06-Deployment/API
+          docker build -t lab-experiment-api 06-Deployment/Inference_API
 
       - name: Tag Docker image
         run: |
