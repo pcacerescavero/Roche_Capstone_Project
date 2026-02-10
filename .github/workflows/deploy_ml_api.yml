@@ -1,4 +1,4 @@
-name: Deploy Lab Experiment Inference API
+name: Deploy Lab Experiment API
 
 on:
   push:
@@ -11,13 +11,14 @@ jobs:
 
     steps:
       # --------------------------------------------------
-      # 1. Checkout code
+      # 1. Checkout repository
       # --------------------------------------------------
       - name: Checkout code
         uses: actions/checkout@v3
 
       # --------------------------------------------------
-      # 2. Configure AWS credentials
+      # 2. Configure AWS credentials for GitHub runner
+      # (used for ECR build & push)
       # --------------------------------------------------
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v2
@@ -31,8 +32,8 @@ jobs:
       # --------------------------------------------------
       - name: Login to Amazon ECR
         run: |
-          aws ecr get-login-password --region $AWS_REGION \
-          | docker login --username AWS --password-stdin \
+          aws ecr get-login-password --region $AWS_REGION | \
+            docker login --username AWS --password-stdin \
             ${{ secrets.AWS_ACCOUNT_ID }}.dkr.ecr.$AWS_REGION.amazonaws.com
 
       # --------------------------------------------------
@@ -40,34 +41,28 @@ jobs:
       # --------------------------------------------------
       - name: Create ECR repository if missing
         run: |
-          aws ecr describe-repositories \
-            --repository-names lab-experiment-api \
-            --region $AWS_REGION || \
-          aws ecr create-repository \
-            --repository-name lab-experiment-api \
-            --region $AWS_REGION
+          aws ecr describe-repositories --repository-names lab-experiment-api || \
+          aws ecr create-repository --repository-name lab-experiment-api
 
       # --------------------------------------------------
-      # 5. Build, tag, push Docker image
+      # 5. Build & push Docker image
       # --------------------------------------------------
       - name: Build Docker image
         run: |
-          docker build --no-cache \
-            -t lab-experiment-api \
-            ./06-Deployment/Inference_API
+          docker build -t lab-experiment-api 06-Deployment/API
 
-      - name: Tag image
+      - name: Tag Docker image
         run: |
           docker tag lab-experiment-api:latest \
             ${{ secrets.AWS_ACCOUNT_ID }}.dkr.ecr.$AWS_REGION.amazonaws.com/lab-experiment-api:${{ github.sha }}
 
-      - name: Push image
+      - name: Push Docker image
         run: |
           docker push \
             ${{ secrets.AWS_ACCOUNT_ID }}.dkr.ecr.$AWS_REGION.amazonaws.com/lab-experiment-api:${{ github.sha }}
 
       # --------------------------------------------------
-      # 6. Deploy to EC2
+      # 6. Deploy container to EC2 over SSH
       # --------------------------------------------------
       - name: Deploy API to EC2
         uses: appleboy/ssh-action@v0.1.5
@@ -78,52 +73,88 @@ jobs:
           AWS_ACCOUNT_ID: ${{ secrets.AWS_ACCOUNT_ID }}
           GITHUB_SHA: ${{ github.sha }}
 
+          # App-specific environment variables
+          AWS_S3_BUCKET_NAME: ${{ secrets.AWS_S3_BUCKET_NAME }}
+          AWS_S3_SILVER_LAYER: ${{ secrets.AWS_S3_SILVER_LAYER }}
+          AWS_S3_GOLD_LAYER: ${{ secrets.AWS_S3_GOLD_LAYER }}
+          AWS_S3_ARCHIVE_LAYER: ${{ secrets.AWS_S3_ARCHIVE_LAYER }}
+          AWS_S3_ML_FOLDER: ${{ secrets.AWS_S3_ML_FOLDER }}
+          AWS_S3_MLFLOW_ARTIFACTS_PREFIX: ${{ secrets.AWS_S3_MLFLOW_ARTIFACTS_PREFIX }}
+          MLFLOW_TRACKING_URI: ${{ secrets.MLFLOW_TRACKING_URI }}
+          MLFLOW_EXPERIMENT_NAME: ${{ secrets.MLFLOW_EXPERIMENT_NAME }}
+          ALERT_EMAIL_TO: ${{ secrets.AWS_EMAIL_TO }}
+          ALERT_EMAIL_FROM: ${{ secrets.AWS_EMAIL_FROM }}
+          SENDGRID_API_KEY: ${{ secrets.SENDGRID_API_KEY }}
+
         with:
           host: ${{ secrets.EC2_ELASTIC_IP }}
           username: ec2-user
           key: ${{ secrets.EC2_SSH_KEY }}
-          envs: AWS_REGION,AWS_ACCESS_KEY_ID,AWS_SECRET_ACCESS_KEY,AWS_ACCOUNT_ID,GITHUB_SHA
+          envs: >
+            AWS_REGION,
+            AWS_ACCESS_KEY_ID,
+            AWS_SECRET_ACCESS_KEY,
+            AWS_ACCOUNT_ID,
+            AWS_S3_BUCKET_NAME,
+            AWS_S3_SILVER_LAYER,
+            AWS_S3_GOLD_LAYER,
+            AWS_S3_ARCHIVE_LAYER,
+            AWS_S3_BUCKET_MODELS,
+            AWS_S3_MLFLOW_ARTIFACTS_PREFIX,
+            MLFLOW_TRACKING_URI,
+            MLFLOW_EXPERIMENT_NAME,
+            ALERT_EMAIL_TO,
+            ALERT_EMAIL_FROM,
+            SENDGRID_API_KEY,
+            GITHUB_SHA
 
           script: |
             set -e
 
             echo "Deploying Lab Experiment API - commit $GITHUB_SHA"
 
+            # --------------------------------------------------
+            # EXPLICITLY EXPORT AWS CREDENTIALS FOR DOCKER CLI ON EC2
+            # --------------------------------------------------
+            export AWS_REGION="${AWS_REGION}"
+            export AWS_ACCESS_KEY_ID="${AWS_ACCESS_KEY_ID}"
+            export AWS_SECRET_ACCESS_KEY="${AWS_SECRET_ACCESS_KEY}"
+
             # Verify AWS identity
             aws sts get-caller-identity --region "$AWS_REGION"
 
-            # Login to ECR
+            # Login to ECR from EC2
             aws ecr get-login-password --region "$AWS_REGION" | \
               docker login --username AWS --password-stdin \
               ${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com
 
-            # Pull image
+            # Pull latest image
             docker pull \
               ${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com/lab-experiment-api:$GITHUB_SHA
 
-            # Stop previous container
+            # Stop and remove old container
             docker stop lab-experiment-api || true
             docker rm lab-experiment-api || true
 
             # Run container
             docker run -d \
               --name lab-experiment-api \
-              -p 5000:5000 \
               --restart always \
+              -p 5000:5000 \
               -e AWS_REGION="${AWS_REGION}" \
               -e AWS_ACCESS_KEY_ID="${AWS_ACCESS_KEY_ID}" \
               -e AWS_SECRET_ACCESS_KEY="${AWS_SECRET_ACCESS_KEY}" \
-              -e AWS_S3_BUCKET_NAME="${{ secrets.AWS_S3_BUCKET_NAME }}" \
-              -e AWS_S3_SILVER_LAYER="${{ secrets.AWS_S3_SILVER_LAYER }}" \
-              -e AWS_S3_GOLD_LAYER="${{ secrets.AWS_S3_GOLD_LAYER }}" \
-              -e AWS_S3_ARCHIVE_LAYER="${{ secrets.AWS_S3_ARCHIVE_LAYER }}" \
-              -e AWS_S3_BUCKET_MODELS="${{ secrets.AWS_S3_ML_FOLDER }}" \
-              -e AWS_S3_MLFLOW_ARTIFACTS_PREFIX="${{ secrets.AWS_S3_MLFLOW_ARTIFACTS_PREFIX }}" \
-              -e MLFLOW_TRACKING_URI="${{ secrets.MLFLOW_TRACKING_URI }}" \
-              -e MLFLOW_EXPERIMENT_NAME="${{ secrets.MLFLOW_EXPERIMENT_NAME }}" \
-              -e ALERT_EMAIL_TO="${{ secrets.AWS_EMAIL_TO }}" \
-              -e ALERT_EMAIL_FROM="${{ secrets.AWS_EMAIL_FROM }}" \
-              -e SENDGRID_API_KEY="${{ secrets.SENDGRID_API_KEY }}" \
+              -e AWS_S3_BUCKET_NAME="${AWS_S3_BUCKET_NAME}" \
+              -e AWS_S3_SILVER_LAYER="${AWS_S3_SILVER_LAYER}" \
+              -e AWS_S3_GOLD_LAYER="${AWS_S3_GOLD_LAYER}" \
+              -e AWS_S3_ARCHIVE_LAYER="${AWS_S3_ARCHIVE_LAYER}" \
+              -e AWS_S3_BUCKET_MODELS="${AWS_S3_BUCKET_MODELS}" \
+              -e AWS_S3_MLFLOW_ARTIFACTS_PREFIX="${AWS_S3_MLFLOW_ARTIFACTS_PREFIX}" \
+              -e MLFLOW_TRACKING_URI="${MLFLOW_TRACKING_URI}" \
+              -e MLFLOW_EXPERIMENT_NAME="${MLFLOW_EXPERIMENT_NAME}" \
+              -e ALERT_EMAIL_TO="${ALERT_EMAIL_TO}" \
+              -e ALERT_EMAIL_FROM="${ALERT_EMAIL_FROM}" \
+              -e SENDGRID_API_KEY="${SENDGRID_API_KEY}" \
               ${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com/lab-experiment-api:$GITHUB_SHA
 
-            echo "API deployed successfully"
+            echo "Lab Experiment API deployed successfully"
