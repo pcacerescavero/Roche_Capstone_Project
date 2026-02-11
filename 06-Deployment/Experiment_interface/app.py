@@ -183,36 +183,67 @@ tableau_html = """
 st.components.v1.html(tableau_html, height=850, scrolling=False)
 
 # --------------------------------------------------
-# Risk Distribution Analysis
+# Risk Intelligence Analysis
 # --------------------------------------------------
 st.divider()
-st.subheader("📈 Risk Distribution")
+st.subheader("📊 Risk Intelligence Insights")
 
 col1, col2 = st.columns(2)
 
+# --------------------------------------------------
+# Top Risk Drivers (Correlation Analysis)
+# --------------------------------------------------
 with col1:
-    fig = px.histogram(
-        filtered,
-        x="Experiment At Risk Score",
-        nbins=30,
-        title="Risk Score Distribution"
-    )
-    st.plotly_chart(fig, use_container_width=True)
 
+    numeric_cols = filtered.select_dtypes(include="number").columns.tolist()
+
+    if "Operational Risk Score" in numeric_cols:
+        corr = (
+            filtered[numeric_cols]
+            .corr()["Operational Risk Score"]
+            .drop("Operational Risk Score")
+            .abs()
+            .sort_values(ascending=False)
+            .head(10)
+            .reset_index()
+        )
+
+        corr.columns = ["Feature", "Correlation Strength"]
+
+        fig_corr = px.bar(
+            corr,
+            x="Correlation Strength",
+            y="Feature",
+            orientation="h",
+            title="Top Risk Drivers (Correlation to Risk Score)"
+        )
+
+        fig_corr.update_layout(yaxis=dict(autorange="reversed"))
+
+        st.plotly_chart(fig_corr, use_container_width=True)
+    else:
+        st.info("Operational Risk Score not available for correlation analysis.")
+
+# --------------------------------------------------
+# Risk by Priority Level
+# --------------------------------------------------
 with col2:
-    risk_by_instrument = (
-        filtered.groupby("Instrument Type")["Experiment At Risk Score"]
+
+    risk_by_priority = (
+        filtered.groupby("Priority Level")["Operational Risk Score"]
         .mean()
         .reset_index()
+        .sort_values("Operational Risk Score", ascending=False)
     )
 
-    fig2 = px.bar(
-        risk_by_instrument,
-        x="Instrument Type",
-        y="Experiment At Risk Score",
-        title="Avg Risk by Instrument"
+    fig_priority = px.bar(
+        risk_by_priority,
+        x="Priority Level",
+        y="Operational Risk Score",
+        title="Average Risk by Priority Level"
     )
-    st.plotly_chart(fig2, use_container_width=True)
+
+    st.plotly_chart(fig_priority, use_container_width=True)
 
 # --------------------------------------------------
 # High Risk Experiments Table
