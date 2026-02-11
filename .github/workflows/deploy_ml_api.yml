@@ -76,7 +76,9 @@ jobs:
           # App-specific environment variables
           AWS_S3_BUCKET_NAME: ${{ secrets.AWS_S3_BUCKET_NAME }}
           AWS_S3_SILVER_LAYER: ${{ secrets.AWS_S3_SILVER_LAYER }}
+          AWS_S3_SILVER_LAYER_DATA_FOLDER: ${{ secrets.AWS_S3_SILVER_LAYER_EXPERIMENTS }}
           AWS_S3_GOLD_LAYER: ${{ secrets.AWS_S3_GOLD_LAYER }}
+          AWS_S3_GOLD_LAYER_PREDICTIONS: ${{ secrets.AWS_S3_GOLD_LAYER_PREDICTIONS }}
           AWS_S3_ARCHIVE_LAYER: ${{ secrets.AWS_S3_ARCHIVE_LAYER }}
           AWS_S3_ML_FOLDER: ${{ secrets.AWS_S3_ML_FOLDER }}
           AWS_S3_MLFLOW_ARTIFACTS_PREFIX: ${{ secrets.AWS_S3_MLFLOW_ARTIFACTS_PREFIX }}
@@ -97,9 +99,10 @@ jobs:
             AWS_ACCOUNT_ID,
             AWS_S3_BUCKET_NAME,
             AWS_S3_SILVER_LAYER,
+            AWS_S3_SILVER_LAYER_DATA_FOLDER,
             AWS_S3_GOLD_LAYER,
+            AWS_S3_GOLD_LAYER_PREDICTIONS,
             AWS_S3_ARCHIVE_LAYER,
-            AWS_S3_BUCKET_MODELS,
             AWS_S3_ML_FOLDER,
             AWS_S3_MLFLOW_ARTIFACTS_PREFIX,
             MLFLOW_TRACKING_URI,
@@ -123,9 +126,10 @@ jobs:
             export AWS_ACCOUNT_ID="${AWS_ACCOUNT_ID}"
             export AWS_S3_BUCKET_NAME="${AWS_S3_BUCKET_NAME}"
             export AWS_S3_SILVER_LAYER="${AWS_S3_SILVER_LAYER}"
+            export AWS_S3_SILVER_LAYER_DATA_FOLDER="${AWS_S3_SILVER_LAYER_DATA_FOLDER}"
             export AWS_S3_GOLD_LAYER="${AWS_S3_GOLD_LAYER}"
+            export AWS_S3_GOLD_LAYER_PREDICTIONS="${AWS_S3_GOLD_LAYER_PREDICTIONS}"
             export AWS_S3_ARCHIVE_LAYER="${AWS_S3_ARCHIVE_LAYER}"
-            export AWS_S3_BUCKET_MODELS="${AWS_S3_BUCKET_MODELS}"
             export AWS_S3_ML_FOLDER="${AWS_S3_ML_FOLDER}"
             export AWS_S3_MLFLOW_ARTIFACTS_PREFIX="${AWS_S3_MLFLOW_ARTIFACTS_PREFIX}"
             export MLFLOW_TRACKING_URI="${MLFLOW_TRACKING_URI}"
@@ -160,9 +164,9 @@ jobs:
               -e AWS_SECRET_ACCESS_KEY="${AWS_SECRET_ACCESS_KEY}" \
               -e AWS_S3_BUCKET_NAME="${AWS_S3_BUCKET_NAME}" \
               -e AWS_S3_SILVER_LAYER="${AWS_S3_SILVER_LAYER}" \
+              -e AWS_S3_SILVER_LAYER_DATA_FOLDER="${AWS_S3_SILVER_LAYER_DATA_FOLDER}" \
               -e AWS_S3_GOLD_LAYER="${AWS_S3_GOLD_LAYER}" \
               -e AWS_S3_ARCHIVE_LAYER="${AWS_S3_ARCHIVE_LAYER}" \
-              -e AWS_S3_BUCKET_MODELS="${AWS_S3_BUCKET_MODELS}" \
               -e AWS_S3_ML_FOLDER="${AWS_S3_ML_FOLDER}" \
               -e AWS_S3_MLFLOW_ARTIFACTS_PREFIX="${AWS_S3_MLFLOW_ARTIFACTS_PREFIX}" \
               -e MLFLOW_TRACKING_URI="${MLFLOW_TRACKING_URI}" \

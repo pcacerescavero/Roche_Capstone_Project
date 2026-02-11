@@ -24,7 +24,7 @@ app = Flask(__name__)
 # --------------------------------------------------
 S3_BUCKET = os.getenv("AWS_S3_BUCKET_NAME")
 
-SILVER_FOLDER = os.getenv("AWS_S3_SILVER_LAYER_FOLDER")
+SILVER_FOLDER = os.getenv("AWS_S3_SILVER_LAYER")
 SILVER_DATA_FOLDER = os.getenv("AWS_S3_SILVER_LAYER_DATA_FOLDER")
 SILVER_PREFIX = SILVER_FOLDER + "/" + SILVER_DATA_FOLDER
 
