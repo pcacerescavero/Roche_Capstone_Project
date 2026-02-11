@@ -4,6 +4,9 @@ on:
   push:
     branches:
       - master
+    paths:
+      - '06-Deployment/Lambda_functions/**'
+      - '.github/workflows/deploy_lambdas.yml'
 
 jobs:
   deploy:
