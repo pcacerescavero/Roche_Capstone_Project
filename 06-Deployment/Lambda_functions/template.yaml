@@ -2,7 +2,7 @@ AWSTemplateFormatVersion: "2010-09-09"
 Transform: AWS::Serverless-2016-10-31
 Description: >
   Lab Experiment MLOps – Lambda stack
-  (Raw → Silver consolidation + inference trigger via EventBridge)
+  (Raw → Silver → Inference → Email → Dashboard Sync)
 
 # ------------------------------------------------------------
 # Global Lambda defaults
@@ -13,82 +13,52 @@ Globals:
     MemorySize: 512
 
 # ------------------------------------------------------------
-# Parameters (from GitHub Actions / Secrets)
+# Parameters
 # ------------------------------------------------------------
 Parameters:
+
   ConsolidateDatasetImageUri:
     Type: String
-    Description: ECR image URI for Raw → Silver Lambda
-
   RunInferenceImageUri:
     Type: String
-    Description: ECR image URI for Silver → Inference Lambda
-
-  AWSS3Bucket:
-    Type: String
-    Description: Existing S3 bucket for lab experiment data
-
-  MLApiUrl:
-    Type: String
-    Description: URL of inference API
-
-  BronzeLayerPrefix:
-    Type: String
-
-  BronzeWorkflowFolder:
-    Type: String
-
-  BronzeTelemetryFolder:
-    Type: String
-
-  BronzeReagentsFolder:
-    Type: String
-
-  BronzeQueueFolder:
-    Type: String
-
-  SilverLayerPrefix:
-    Type: String
-
-  SilverExperimentsFolder:
-    Type: String
-
   SendRiskEmailImageUri:
     Type: String
-    Description: ECR image URI for Gold → Email Lambda
-
-  GoldLayerPrefix:
-    Type: String
-    Description: S3 prefix for Gold layer
-
-  GoldPredictionsFolder:
-    Type: String
-    Description: Folder containing prediction parquet files
-  
   DashboardDataImageUri:
     Type: String
-    Description: ECR image URI for Dashboard Data Lambda
-
+  AWSS3Bucket:
+    Type: String
+  MLApiUrl:
+    Type: String
+  BronzeLayerPrefix:
+    Type: String
+  BronzeWorkflowFolder:
+    Type: String
+  BronzeTelemetryFolder:
+    Type: String
+  BronzeReagentsFolder:
+    Type: String
+  BronzeQueueFolder:
+    Type: String
+  SilverLayerPrefix:
+    Type: String
+  SilverExperimentsFolder:
+    Type: String
+  GoldLayerPrefix:
+    Type: String
+  GoldPredictionsFolder:
+    Type: String
   GoldVariableImportanceFolder:
     Type: String
-
   GoldDashboardFolder:
     Type: String
-
   ArchiveLayerPrefix:
     Type: String
-
   EmailFrom:
     Type: String
-    Description: Sender email address
-
   EmailTo:
     Type: String
-    Description: Comma-separated list of recipients
-
   SendGridApiKey:
     Type: String
-    Description: SendGrid API key for email notifications
     NoEcho: true
 
 # ------------------------------------------------------------
@@ -97,7 +67,7 @@ Parameters:
 Resources:
 
   # ----------------------------------------------------------
-  # IAM Role
+  # Shared IAM Role
   # ----------------------------------------------------------
   LabMLOpsLambdaExecutionRole:
     Type: AWS::IAM::Role
@@ -118,18 +88,20 @@ Resources:
           PolicyDocument:
             Version: "2012-10-17"
             Statement:
-              # Bucket-level permissions
+
+              # Bucket-level
               - Effect: Allow
                 Action:
                   - s3:ListBucket
                 Resource: !Sub "arn:aws:s3:::${AWSS3Bucket}"
 
-              # Object-level permissions
+              # Object-level
               - Effect: Allow
                 Action:
                   - s3:GetObject
                   - s3:PutObject
                   - s3:HeadObject
+                  - s3:DeleteObject
                 Resource: !Sub "arn:aws:s3:::${AWSS3Bucket}/*"
 
         - PolicyName: ECRPullPolicy
@@ -144,7 +116,7 @@ Resources:
                 Resource: "*"
 
   # ----------------------------------------------------------
-  # Lambda 1: Raw → Silver
+  # 1️. Raw → Silver
   # ----------------------------------------------------------
   ConsolidateDatasetFunction:
     Type: AWS::Serverless::Function
@@ -166,7 +138,7 @@ Resources:
           AWS_S3_SILVER_LAYER_EXPERIMENTS: !Ref SilverExperimentsFolder
 
   # ----------------------------------------------------------
-  # Lambda 2: Silver → Inference
+  # 2️. Silver → Inference
   # ----------------------------------------------------------
   RunInferenceFunction:
     Type: AWS::Serverless::Function
@@ -181,11 +153,11 @@ Resources:
           AWS_S3_BUCKET_NAME: !Ref AWSS3Bucket
           AWS_S3_SILVER_LAYER: !Ref SilverLayerPrefix
           AWS_S3_SILVER_LAYER_EXPERIMENTS: !Ref SilverExperimentsFolder
-          AWS_S3_GOLD_LAYER: gold
+          AWS_S3_GOLD_LAYER: !Ref GoldLayerPrefix
           ML_API_URL: !Ref MLApiUrl
 
   # ----------------------------------------------------------
-  # Lambda 3: Gold → Send Risk Email (SendGrid)
+  # 3️. Gold → Email
   # ----------------------------------------------------------
   SendRiskEmailFunction:
     Type: AWS::Serverless::Function
@@ -200,139 +172,94 @@ Resources:
           AWS_S3_BUCKET_NAME: !Ref AWSS3Bucket
           AWS_S3_GOLD_LAYER: !Ref GoldLayerPrefix
           AWS_S3_GOLD_LAYER_PREDICTIONS: !Ref GoldPredictionsFolder
-
           SENDGRID_API_KEY: !Ref SendGridApiKey
           AWS_EMAIL_FROM: !Ref EmailFrom
           AWS_EMAIL_TO: !Ref EmailTo
 
   # ----------------------------------------------------------
-  # Lambda 4: Dashboard Data Sync
+  # 4️. Dashboard Data Sync
   # ----------------------------------------------------------
   DashboardDataFunction:
-  Type: AWS::Serverless::Function
-  Properties:
-    FunctionName: dashboard-data
-    PackageType: Image
-    ImageUri: !Ref DashboardDataImageUri
-    Role: !GetAtt LabMLOpsLambdaExecutionRole.Arn
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: dashboard-data
+      PackageType: Image
+      ImageUri: !Ref DashboardDataImageUri
+      Role: !GetAtt LabMLOpsLambdaExecutionRole.Arn
 
-    Environment:
-      Variables:
-        AWS_S3_BUCKET_NAME: !Ref AWSS3Bucket
-        AWS_S3_GOLD_LAYER: !Ref GoldLayerPrefix
-        AWS_S3_GOLD_LAYER_PREDICTIONS: !Ref GoldPredictionsFolder
-        AWS_S3_GOLD_LAYER_VARIABLE_IMPORTANCE: !Ref GoldVariableImportanceFolder
-        AWS_S3_GOLD_LAYER_DASHBOARD_DATA: !Ref GoldDashboardFolder
-        AWS_S3_ARCHIVE_LAYER: !Ref ArchiveLayerPrefix
+      Environment:
+        Variables:
+          AWS_S3_BUCKET_NAME: !Ref AWSS3Bucket
+          AWS_S3_GOLD_LAYER: !Ref GoldLayerPrefix
+          AWS_S3_GOLD_LAYER_PREDICTIONS: !Ref GoldPredictionsFolder
+          AWS_S3_GOLD_LAYER_VARIABLE_IMPORTANCE: !Ref GoldVariableImportanceFolder
+          AWS_S3_GOLD_LAYER_DASHBOARD_DATA: !Ref GoldDashboardFolder
+          AWS_S3_ARCHIVE_LAYER: !Ref ArchiveLayerPrefix
 
   # ----------------------------------------------------------
-  # EventBridge rule: Raw → Consolidate
+  # EventBridge Rules
   # ----------------------------------------------------------
+
   RawToSilverRule:
     Type: AWS::Events::Rule
     Properties:
       EventPattern:
-        source:
-          - aws.s3
-        detail-type:
-          - Object Created
+        source: [aws.s3]
+        detail-type: ["Object Created"]
         detail:
           bucket:
-            name:
-              - !Ref AWSS3Bucket
+            name: [!Ref AWSS3Bucket]
           object:
             key:
               prefix:
                 - !Sub "${BronzeLayerPrefix}/"
       Targets:
         - Arn: !GetAtt ConsolidateDatasetFunction.Arn
-          Id: ConsolidateDatasetTarget
+          Id: RawToSilverTarget
 
-  RawToSilverPermission:
-    Type: AWS::Lambda::Permission
-    Properties:
-      FunctionName: !Ref ConsolidateDatasetFunction
-      Action: lambda:InvokeFunction
-      Principal: events.amazonaws.com
-      SourceArn: !GetAtt RawToSilverRule.Arn
-
-  # ----------------------------------------------------------
-  # EventBridge rule: Silver → Inference
-  # ----------------------------------------------------------
   SilverToInferenceRule:
     Type: AWS::Events::Rule
     Properties:
       EventPattern:
-        source:
-          - aws.s3
-        detail-type:
-          - Object Created
+        source: [aws.s3]
+        detail-type: ["Object Created"]
         detail:
           bucket:
-            name:
-              - !Ref AWSS3Bucket
+            name: [!Ref AWSS3Bucket]
           object:
             key:
               prefix:
                 - !Sub "${SilverLayerPrefix}/${SilverExperimentsFolder}/"
       Targets:
         - Arn: !GetAtt RunInferenceFunction.Arn
-          Id: RunInferenceTarget
+          Id: SilverToInferenceTarget
 
-  SilverToInferencePermission:
-    Type: AWS::Lambda::Permission
-    Properties:
-      FunctionName: !Ref RunInferenceFunction
-      Action: lambda:InvokeFunction
-      Principal: events.amazonaws.com
-      SourceArn: !GetAtt SilverToInferenceRule.Arn
-
-  # ----------------------------------------------------------
-  # EventBridge: Gold predictions → Email
-  # ----------------------------------------------------------
   GoldToEmailRule:
     Type: AWS::Events::Rule
     Properties:
       EventPattern:
-        source:
-          - aws.s3
-        detail-type:
-          - Object Created
+        source: [aws.s3]
+        detail-type: ["Object Created"]
         detail:
           bucket:
-            name:
-              - !Ref AWSS3Bucket
+            name: [!Ref AWSS3Bucket]
           object:
             key:
               prefix:
                 - !Sub "${GoldLayerPrefix}/${GoldPredictionsFolder}/"
       Targets:
         - Arn: !GetAtt SendRiskEmailFunction.Arn
-          Id: SendRiskEmailTarget
+          Id: GoldToEmailTarget
 
-  GoldToEmailPermission:
-    Type: AWS::Lambda::Permission
-    Properties:
-      FunctionName: !Ref SendRiskEmailFunction
-      Action: lambda:InvokeFunction
-      Principal: events.amazonaws.com
-      SourceArn: !GetAtt GoldToEmailRule.Arn
-
-# ----------------------------------------------------------
-# EventBridge: Gold predictions → Dashboard Data Sync
-# ----------------------------------------------------------
   DashboardDataSyncRule:
     Type: AWS::Events::Rule
     Properties:
       EventPattern:
-        source:
-          - aws.s3
-        detail-type:
-          - Object Created
+        source: [aws.s3]
+        detail-type: ["Object Created"]
         detail:
           bucket:
-            name:
-              - !Ref AWSS3Bucket
+            name: [!Ref AWSS3Bucket]
           object:
             key:
               prefix:
@@ -342,6 +269,33 @@ Resources:
       Targets:
         - Arn: !GetAtt DashboardDataFunction.Arn
           Id: DashboardDataTarget
+
+  # ----------------------------------------------------------
+  # Lambda Invoke Permissions
+  # ----------------------------------------------------------
+  RawToSilverPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref ConsolidateDatasetFunction
+      Action: lambda:InvokeFunction
+      Principal: events.amazonaws.com
+      SourceArn: !GetAtt RawToSilverRule.Arn
+
+  SilverToInferencePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref RunInferenceFunction
+      Action: lambda:InvokeFunction
+      Principal: events.amazonaws.com
+      SourceArn: !GetAtt SilverToInferenceRule.Arn
+
+  GoldToEmailPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref SendRiskEmailFunction
+      Action: lambda:InvokeFunction
+      Principal: events.amazonaws.com
+      SourceArn: !GetAtt GoldToEmailRule.Arn
 
   DashboardDataPermission:
     Type: AWS::Lambda::Permission
@@ -357,5 +311,12 @@ Resources:
 Outputs:
   ConsolidateDatasetFunctionName:
     Value: !Ref ConsolidateDatasetFunction
+
   RunInferenceFunctionName:
     Value: !Ref RunInferenceFunction
+
+  SendRiskEmailFunctionName:
+    Value: !Ref SendRiskEmailFunction
+
+  DashboardDataFunctionName:
+    Value: !Ref DashboardDataFunction
