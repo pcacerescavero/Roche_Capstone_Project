@@ -227,7 +227,7 @@ def build_html_email(top_df, insights, report_date):
 
             <p style="margin-top:40px; font-size:12px; color:#6c757d;">
                 Experiment Risk Score represents the ML model predicted probability
-                of delay. experiment_at_risk reflects classification based on the
+                of delay. Experiment At Risk reflects classification based on the
                 deployed operational threshold.
             </p>
 
