@@ -34,17 +34,22 @@ Parameters:
 
   BronzeLayerPrefix:
     Type: String
+
   BronzeWorkflowFolder:
     Type: String
+
   BronzeTelemetryFolder:
     Type: String
+
   BronzeReagentsFolder:
     Type: String
+
   BronzeQueueFolder:
     Type: String
 
   SilverLayerPrefix:
     Type: String
+
   SilverExperimentsFolder:
     Type: String
 
@@ -59,6 +64,19 @@ Parameters:
   GoldPredictionsFolder:
     Type: String
     Description: Folder containing prediction parquet files
+  
+  DashboardDataImageUri:
+    Type: String
+    Description: ECR image URI for Dashboard Data Lambda
+
+  GoldVariableImportanceFolder:
+    Type: String
+
+  GoldDashboardFolder:
+    Type: String
+
+  ArchiveLayerPrefix:
+    Type: String
 
   EmailFrom:
     Type: String
@@ -188,6 +206,26 @@ Resources:
           AWS_EMAIL_TO: !Ref EmailTo
 
   # ----------------------------------------------------------
+  # Lambda 4: Dashboard Data Sync
+  # ----------------------------------------------------------
+  DashboardDataFunction:
+  Type: AWS::Serverless::Function
+  Properties:
+    FunctionName: dashboard-data
+    PackageType: Image
+    ImageUri: !Ref DashboardDataImageUri
+    Role: !GetAtt LabMLOpsLambdaExecutionRole.Arn
+
+    Environment:
+      Variables:
+        AWS_S3_BUCKET_NAME: !Ref AWSS3Bucket
+        AWS_S3_GOLD_LAYER: !Ref GoldLayerPrefix
+        AWS_S3_GOLD_LAYER_PREDICTIONS: !Ref GoldPredictionsFolder
+        AWS_S3_GOLD_LAYER_VARIABLE_IMPORTANCE: !Ref GoldVariableImportanceFolder
+        AWS_S3_GOLD_LAYER_DASHBOARD_DATA: !Ref GoldDashboardFolder
+        AWS_S3_ARCHIVE_LAYER: !Ref ArchiveLayerPrefix
+
+  # ----------------------------------------------------------
   # EventBridge rule: Raw → Consolidate
   # ----------------------------------------------------------
   RawToSilverRule:
@@ -279,6 +317,39 @@ Resources:
       Action: lambda:InvokeFunction
       Principal: events.amazonaws.com
       SourceArn: !GetAtt GoldToEmailRule.Arn
+
+# ----------------------------------------------------------
+# EventBridge: Gold predictions → Dashboard Data Sync
+# ----------------------------------------------------------
+  DashboardDataSyncRule:
+    Type: AWS::Events::Rule
+    Properties:
+      EventPattern:
+        source:
+          - aws.s3
+        detail-type:
+          - Object Created
+        detail:
+          bucket:
+            name:
+              - !Ref AWSS3Bucket
+          object:
+            key:
+              prefix:
+                - !Sub "${ArchiveLayerPrefix}/"
+                - !Sub "${GoldLayerPrefix}/${GoldPredictionsFolder}/"
+                - !Sub "${GoldLayerPrefix}/${GoldVariableImportanceFolder}/"
+      Targets:
+        - Arn: !GetAtt DashboardDataFunction.Arn
+          Id: DashboardDataTarget
+
+  DashboardDataPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref DashboardDataFunction
+      Action: lambda:InvokeFunction
+      Principal: events.amazonaws.com
+      SourceArn: !GetAtt DashboardDataSyncRule.Arn
 
 # ------------------------------------------------------------
 # Outputs
