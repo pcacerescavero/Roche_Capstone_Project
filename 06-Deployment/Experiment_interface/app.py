@@ -4,11 +4,10 @@ import polars as pl
 import pandas as pd
 import streamlit as st
 import plotly.express as px
-import plotly.graph_objects as go
 from datetime import datetime
 
 # --------------------------------------------------
-# PAGE CONFIG
+# Page Configuration
 # --------------------------------------------------
 st.set_page_config(
     page_title="Lab Experiment Intelligence Platform",
@@ -17,7 +16,7 @@ st.set_page_config(
 )
 
 # --------------------------------------------------
-# AWS CONFIG
+# AWS Configuration
 # --------------------------------------------------
 s3 = boto3.client("s3")
 
@@ -28,169 +27,106 @@ DASHBOARD_FOLDER = os.environ["AWS_S3_GOLD_LAYER_DASHBOARD_DATA"]
 PREFIX = f"{GOLD_LAYER}/{DASHBOARD_FOLDER}/"
 
 # --------------------------------------------------
-# LOAD DATA
+# Load Latest Dataset
 # --------------------------------------------------
 @st.cache_data(ttl=300)
 def load_dataset():
     response = s3.list_objects_v2(Bucket=BUCKET, Prefix=PREFIX)
 
-    files = [obj for obj in response.get("Contents", [])
-             if obj["Key"].endswith("latest_predictions.parquet")]
+    files = [
+        obj for obj in response.get("Contents", [])
+        if obj["Key"].endswith(".parquet")
+    ]
 
     if not files:
         st.error("No dashboard dataset found.")
         st.stop()
 
-    latest = files[0]
+    latest = max(files, key=lambda x: x["LastModified"])
     obj = s3.get_object(Bucket=BUCKET, Key=latest["Key"])
     df = pl.read_parquet(obj["Body"])
     return latest["LastModified"], df
 
+
+def clean_column_names(df: pd.DataFrame):
+    """
+    Remove underscores, remove hyphens,
+    convert to Title Case.
+    """
+    df.columns = (
+        df.columns
+        .str.replace("_", " ", regex=False)
+        .str.replace("-", " ", regex=False)
+        .str.title()
+    )
+    return df
+
+
 last_updated, df = load_dataset()
 df_pd = df.to_pandas()
+df_pd = clean_column_names(df_pd)
 
 # --------------------------------------------------
-# SIDEBAR FILTERS
+# Sidebar Filters
 # --------------------------------------------------
 st.sidebar.header("🔎 Filter Experiments")
 
 experiment_types = st.sidebar.multiselect(
     "Experiment Type",
-    sorted(df_pd["experiment_type"].unique()),
-    default=df_pd["experiment_type"].unique()
+    sorted(df_pd["Experiment Type"].unique()),
+    default=df_pd["Experiment Type"].unique()
 )
 
 priority_levels = st.sidebar.multiselect(
     "Priority Level",
-    sorted(df_pd["priority_level"].unique()),
-    default=df_pd["priority_level"].unique()
+    sorted(df_pd["Priority Level"].unique()),
+    default=df_pd["Priority Level"].unique()
 )
 
 risk_range = st.sidebar.slider(
-    "Risk Score Range",
-    float(df_pd["experiment_at_risk_score"].min()),
-    float(df_pd["experiment_at_risk_score"].max()),
-    (float(df_pd["experiment_at_risk_score"].min()),
-     float(df_pd["experiment_at_risk_score"].max()))
+    "Experiment At Risk Score",
+    float(df_pd["Experiment At Risk Score"].min()),
+    float(df_pd["Experiment At Risk Score"].max()),
+    (
+        float(df_pd["Experiment At Risk Score"].min()),
+        float(df_pd["Experiment At Risk Score"].max())
+    )
 )
 
 only_at_risk = st.sidebar.checkbox("Show Only At-Risk Experiments")
 
 filtered = df_pd[
-    (df_pd["experiment_type"].isin(experiment_types)) &
-    (df_pd["priority_level"].isin(priority_levels)) &
-    (df_pd["experiment_at_risk_score"].between(risk_range[0], risk_range[1]))
+    (df_pd["Experiment Type"].isin(experiment_types)) &
+    (df_pd["Priority Level"].isin(priority_levels)) &
+    (df_pd["Experiment At Risk Score"].between(risk_range[0], risk_range[1]))
 ]
 
 if only_at_risk:
-    filtered = filtered[filtered["experiment_at_risk"] == 1]
+    filtered = filtered[filtered["Experiment At Risk"] == 1]
 
 # --------------------------------------------------
-# HEADER
+# Header
 # --------------------------------------------------
 st.title("🧪 Lab Experiment Risk Intelligence Platform")
 st.caption(f"Last Updated: {last_updated.strftime('%Y-%m-%d %H:%M:%S UTC')}")
 
 # --------------------------------------------------
-# KPI SECTION
+# KPI Section
 # --------------------------------------------------
 total = len(filtered)
-at_risk = len(filtered[filtered["experiment_at_risk"] == 1])
-avg_risk = round(filtered["experiment_at_risk_score"].mean(), 2)
+at_risk = len(filtered[filtered["Experiment At Risk"] == 1])
+avg_risk = round(filtered["Experiment At Risk Score"].mean(), 2)
 
 k1, k2, k3 = st.columns(3)
 k1.metric("Experiments (Filtered)", total)
 k2.metric("At Risk", at_risk)
 k3.metric("Avg Risk Score", avg_risk)
 
-st.divider()
-
 # --------------------------------------------------
-# RISK DISTRIBUTION
-# --------------------------------------------------
-col1, col2 = st.columns(2)
-
-with col1:
-    fig = px.histogram(
-        filtered,
-        x="experiment_at_risk_score",
-        nbins=30,
-        title="Risk Score Distribution"
-    )
-    st.plotly_chart(fig, use_container_width=True)
-
-with col2:
-    risk_by_instrument = (
-        filtered.groupby("instrument_type")["experiment_at_risk_score"]
-        .mean()
-        .reset_index()
-    )
-    fig2 = px.bar(
-        risk_by_instrument,
-        x="instrument_type",
-        y="experiment_at_risk_score",
-        title="Avg Risk by Instrument"
-    )
-    st.plotly_chart(fig2, use_container_width=True)
-
-st.divider()
-
-# --------------------------------------------------
-# TOP RISK TABLE
-# --------------------------------------------------
-st.subheader("🚨 High Risk Experiments")
-
-top_risk = filtered.sort_values(
-    "experiment_at_risk_score",
-    ascending=False
-).head(25)
-
-st.dataframe(top_risk, use_container_width=True)
-
-# --------------------------------------------------
-# DRILL-DOWN SECTION
-# --------------------------------------------------
-st.subheader("🔬 Experiment Drill-Down")
-
-selected_id = st.selectbox(
-    "Select Experiment",
-    filtered["experiment_id"].unique()
-)
-
-selected_exp = filtered[
-    filtered["experiment_id"] == selected_id
-]
-
-st.write(selected_exp.T)
-
-# --------------------------------------------------
-# RISK DRIVER HEATMAP
-# --------------------------------------------------
-st.subheader("🔥 Risk Driver Heatmap")
-
-driver_cols = [
-    "workflow_overrun_ratio",
-    "error_rate",
-    "avg_predicted_time_to_free_min",
-    "any_reagent_issue",
-    "frac_critical_priority_in_queue"
-]
-
-heatmap_data = filtered[driver_cols].corr()
-
-fig_heat = px.imshow(
-    heatmap_data,
-    text_auto=True,
-    title="Correlation Between Operational Drivers"
-)
-
-st.plotly_chart(fig_heat, use_container_width=True)
-
-# --------------------------------------------------
-# TABLEAU EMBED (FIXED HEIGHT)
+# Tableau Dashboard Embed
 # --------------------------------------------------
 st.divider()
-st.subheader("📊 Advanced Analytics")
+st.subheader("📊 Advanced Analytics Dashboard")
 
 tableau_html = """
 <div class='tableauPlaceholder' id='viz1' style='position: relative'>
@@ -205,19 +141,81 @@ tableau_html = """
     var divElement = document.getElementById('viz1');
     var vizElement = divElement.getElementsByTagName('object')[0];
     vizElement.style.width='100%';
-    vizElement.style.height='900px';
+    vizElement.style.height='850px';
     var scriptElement = document.createElement('script');
     scriptElement.src = 'https://public.tableau.com/javascripts/api/viz_v1.js';
     vizElement.parentNode.insertBefore(scriptElement, vizElement);
 </script>
 """
 
-st.components.v1.html(tableau_html, height=900, scrolling=False)
+st.components.v1.html(tableau_html, height=850, scrolling=False)
 
 # --------------------------------------------------
-# FOOTER
+# Risk Distribution Analysis
+# --------------------------------------------------
+st.divider()
+st.subheader("📈 Risk Distribution")
+
+col1, col2 = st.columns(2)
+
+with col1:
+    fig = px.histogram(
+        filtered,
+        x="Experiment At Risk Score",
+        nbins=30,
+        title="Risk Score Distribution"
+    )
+    st.plotly_chart(fig, use_container_width=True)
+
+with col2:
+    risk_by_instrument = (
+        filtered.groupby("Instrument Type")["Experiment At Risk Score"]
+        .mean()
+        .reset_index()
+    )
+    fig2 = px.bar(
+        risk_by_instrument,
+        x="Instrument Type",
+        y="Experiment At Risk Score",
+        title="Avg Risk by Instrument"
+    )
+    st.plotly_chart(fig2, use_container_width=True)
+
+# --------------------------------------------------
+# High Risk Experiments Table
+# --------------------------------------------------
+st.divider()
+st.subheader("🚨 High Risk Experiments")
+
+top_risk = filtered.sort_values(
+    "Experiment At Risk Score",
+    ascending=False
+).head(25)
+
+st.dataframe(top_risk, use_container_width=True)
+
+# --------------------------------------------------
+# Drill-Down Section
+# --------------------------------------------------
+st.divider()
+st.subheader("🔬 Experiment Drill-Down")
+
+selected_id = st.selectbox(
+    "Select Experiment",
+    filtered["Experiment Id"].unique()
+)
+
+selected_exp = filtered[
+    filtered["Experiment Id"] == selected_id
+]
+
+st.write(selected_exp.T)
+
+# --------------------------------------------------
+# Footer
 # --------------------------------------------------
 st.divider()
 st.caption(
-    "Powered by AWS Event-Driven MLOps | Real-Time Risk Monitoring | MLflow Versioned Models"
+    "Powered by AWS Event-Driven MLOps | MLflow Model Versioning | "
+    "Real-Time Operational Risk Intelligence"
 )
