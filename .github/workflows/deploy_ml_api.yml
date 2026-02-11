@@ -100,6 +100,7 @@ jobs:
             AWS_S3_GOLD_LAYER,
             AWS_S3_ARCHIVE_LAYER,
             AWS_S3_BUCKET_MODELS,
+            AWS_S3_ML_FOLDER,
             AWS_S3_MLFLOW_ARTIFACTS_PREFIX,
             MLFLOW_TRACKING_URI,
             MLFLOW_EXPERIMENT_NAME,
