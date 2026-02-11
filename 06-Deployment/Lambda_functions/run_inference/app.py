@@ -5,19 +5,25 @@ import requests
 
 def lambda_handler(event, context):
     try:
-        # Extract S3 info
-        record = event["Records"][0]
-        bucket = record["s3"]["bucket"]["name"]
-        key = record["s3"]["object"]["key"]
+        logging.info(f"Received event: {json.dumps(event)}")
+
+        # Support both EventBridge and direct S3 trigger - they have different event formats
+        if "Records" in event:
+            # Direct S3 trigger format
+            record = event["Records"][0]
+            bucket = record["s3"]["bucket"]["name"]
+            key = record["s3"]["object"]["key"]
+        else:
+            # EventBridge format
+            bucket = event["detail"]["bucket"]["name"]
+            key = event["detail"]["object"]["key"]
 
         logging.info(f"S3 object created: {key}")
 
-        # Flask API endpoint (Stored as Repository Variable in GitHub Actions)
         ML_API_URL = os.environ["ML_API_URL"]
 
         logging.info(f"Sending POST request to ML API at {ML_API_URL} with object key: {key}")
 
-        # Send POST request
         response = requests.post(ML_API_URL, json={"object_key": key})
 
         logging.info(f"API Response {response.status_code}: {response.text}")
@@ -31,4 +37,5 @@ def lambda_handler(event, context):
         }
 
     except Exception as e:
-        logging.error(f"Error processing S3 event: {e}")
+        logging.error(f"Error processing event: {e}")
+        raise
