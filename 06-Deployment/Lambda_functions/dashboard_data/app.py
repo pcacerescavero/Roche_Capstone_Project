@@ -97,7 +97,7 @@ def lambda_handler(event, context):
     # 2️. Latest Variable Importance
     # -----------------------------------------------------
     var_prefix = f"{GOLD_PREFIX}/{VARIABLE_IMPORTANCE_FOLDER}/"
-    var_pattern = r"variable_importance_(\d{8})\.parquet"
+    var_pattern = r"variable_importance_(\d{8})\.csv"
 
     latest_var = get_latest_file(var_prefix, var_pattern)
 
