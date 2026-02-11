@@ -103,7 +103,7 @@ def lambda_handler(event, context):
 
     reagents_key = get_latest_file(
         f"{RAW_LAYER_PREFIX}/{RAW_LAYER_FOLDER_REAGENTS}/",
-        r"reagents_logs_(\d{8})\.parquet"
+        r"reagent_logs_(\d{8})\.parquet"
     )
 
     queue_key = get_latest_file(
