@@ -289,12 +289,98 @@ if len(filtered) > 0:
         filtered["Experiment Id"] == selected_id
     ].iloc[0]
 
-    r1, r2, r3 = st.columns(3)
-    r1.metric("Operational Risk Score", round(selected_exp["Operational Risk Score"], 2))
-    r2.metric("At Risk", "Yes" if selected_exp["Experiment At Risk"] == 1 else "No")
-    r3.metric("Workflow Overrun Ratio", round(selected_exp.get("Workflow Overrun Ratio", 0), 2))
+    # -------------------------------
+    # Risk Overview
+    # -------------------------------
+    st.markdown("### 🚨 Risk Overview")
 
-    with st.expander("View Full Experiment Record"):
+    r1, r2, r3 = st.columns(3)
+
+    r1.metric(
+        "Operational Risk Score",
+        round(selected_exp["Operational Risk Score"], 2)
+    )
+
+    r2.metric(
+        "At Risk",
+        "Yes" if selected_exp["Experiment At Risk"] == 1 else "No"
+    )
+
+    r3.metric(
+        "Workflow Overrun Ratio",
+        round(selected_exp.get("Workflow Overrun Ratio", 0), 2)
+    )
+
+    # -------------------------------
+    # Timing Analysis
+    # -------------------------------
+    st.markdown("### ⏱ Timing Analysis")
+
+    t1, t2, t3 = st.columns(3)
+
+    t1.metric(
+        "Expected Duration",
+        round(selected_exp.get("Total Expected Duration", 0), 2)
+    )
+
+    t2.metric(
+        "Actual Duration",
+        round(selected_exp.get("Total Actual Duration", 0), 2)
+    )
+
+    t3.metric(
+        "Idle Time (Min)",
+        round(selected_exp.get("Total Idle Time Min", 0), 2)
+    )
+
+    # -------------------------------
+    # Operational Load
+    # -------------------------------
+    st.markdown("### 🏭 Operational Load")
+
+    o1, o2, o3 = st.columns(3)
+
+    o1.metric(
+        "Avg Scientist Workload",
+        round(selected_exp.get("Avg Scientist Workload", 0), 2)
+    )
+
+    o2.metric(
+        "Avg Users Waiting",
+        round(selected_exp.get("Avg Users Waiting", 0), 2)
+    )
+
+    o3.metric(
+        "Error Rate",
+        round(selected_exp.get("Error Rate", 0), 4)
+    )
+
+    # -------------------------------
+    # Environment Metrics
+    # -------------------------------
+    st.markdown("### 🌡 Environment Conditions")
+
+    e1, e2, e3 = st.columns(3)
+
+    e1.metric(
+        "Avg Temperature (°C)",
+        round(selected_exp.get("Avg Temperature C", 0), 2)
+    )
+
+    e2.metric(
+        "Temperature Range",
+        round(selected_exp.get("Temperature Range", 0), 2)
+    )
+
+    e3.metric(
+        "Avg Humidity (%)",
+        round(selected_exp.get("Avg Humidity Pct", 0), 2)
+    )
+
+    # -------------------------------
+    # Expandable Full Record
+    # -------------------------------
+    with st.expander("📄 View Full Experiment Record"):
         st.dataframe(
             pd.DataFrame(selected_exp).T.rename(columns={0: "Value"}),
             use_container_width=True
