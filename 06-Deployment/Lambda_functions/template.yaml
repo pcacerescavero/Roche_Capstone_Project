@@ -190,6 +190,11 @@ Resources:
       Environment:
         Variables:
           AWS_S3_BUCKET_NAME: !Ref AWSS3Bucket
+          AWS_S3_BRONZE_LAYER: !Ref BronzeLayerPrefix
+          AWS_S3_BRONZE_LAYER_WORKFLOW: !Ref BronzeWorkflowFolder
+          AWS_S3_BRONZE_LAYER_TELEMETRY: !Ref BronzeTelemetryFolder
+          AWS_S3_BRONZE_LAYER_REAGENTS: !Ref BronzeReagentsFolder
+          AWS_S3_BRONZE_LAYER_QUEUE: !Ref BronzeQueueFolder
           AWS_S3_GOLD_LAYER: !Ref GoldLayerPrefix
           AWS_S3_GOLD_LAYER_PREDICTIONS: !Ref GoldPredictionsFolder
           AWS_S3_GOLD_LAYER_VARIABLE_IMPORTANCE: !Ref GoldVariableImportanceFolder

@@ -15,10 +15,17 @@ BUCKET = os.environ["AWS_S3_BUCKET_NAME"]
 
 ARCHIVE_PREFIX = os.environ["AWS_S3_ARCHIVE_LAYER"]
 GOLD_PREFIX = os.environ["AWS_S3_GOLD_LAYER"]
+BRONZE_PREFIX = os.environ["AWS_S3_BRONZE_LAYER"]
 
 PREDICTIONS_FOLDER = os.environ["AWS_S3_GOLD_LAYER_PREDICTIONS"]
 VARIABLE_IMPORTANCE_FOLDER = os.environ["AWS_S3_GOLD_LAYER_VARIABLE_IMPORTANCE"]
 DASHBOARD_FOLDER = os.environ["AWS_S3_GOLD_LAYER_DASHBOARD_DATA"]
+
+# Bronze subfolders
+BRONZE_INSTRUMENT_FOLDER = os.environ["AWS_S3_BRONZE_LAYER_TELEMETRY"]
+BRONZE_QUEUE_FOLDER = os.environ["AWS_S3_BRONZE_LAYER_QUEUE"]
+BRONZE_REAGENTS_FOLDER = os.environ["AWS_S3_BRONZE_LAYER_REAGENTS"]
+BRONZE_WORKFLOW_FOLDER = os.environ["AWS_S3_BRONZE_LAYER_WORKFLOW"]
 
 # ---------------------------------------------------------
 # Helpers
@@ -79,9 +86,11 @@ def lambda_handler(event, context):
 
     logging.info("Dashboard refresh triggered")
 
-    # -----------------------------------------------------
+    # =====================================================
+    # GOLD LAYER SYNC
+    # =====================================================
+
     # 1️. Latest Predictions
-    # -----------------------------------------------------
     pred_prefix = f"{GOLD_PREFIX}/{PREDICTIONS_FOLDER}/"
     pred_pattern = r"predictions_(\d{8})\.parquet"
 
@@ -93,11 +102,9 @@ def lambda_handler(event, context):
             "latest_predictions.parquet"
         )
 
-    # -----------------------------------------------------
     # 2️. Latest Variable Importance
-    # -----------------------------------------------------
     var_prefix = f"{GOLD_PREFIX}/{VARIABLE_IMPORTANCE_FOLDER}/"
-    var_pattern = r"variable_importance_(\d{8})\.csv"
+    var_pattern = r"variable_importance_(\d{8})\.(csv|parquet)"
 
     latest_var = get_latest_file(var_prefix, var_pattern)
 
@@ -107,9 +114,7 @@ def lambda_handler(event, context):
             "latest_variable_importance.parquet"
         )
 
-    # -----------------------------------------------------
     # 3️. Latest Closed Experiments
-    # -----------------------------------------------------
     archive_prefix = f"{ARCHIVE_PREFIX}/"
     archive_pattern = r"closed_experiments_consolidated_(\d{8})\.parquet"
 
@@ -121,9 +126,54 @@ def lambda_handler(event, context):
             "latest_closed_experiments.parquet"
         )
 
+    # =====================================================
+    # BRONZE LAYER SYNC (Row-Level Detail for Dashboard)
+    # =====================================================
+
+    bronze_sources = [
+        (
+            f"{BRONZE_PREFIX}/{BRONZE_INSTRUMENT_FOLDER}/",
+            r"instrument_telemetry_(\d{8})\.parquet",
+            "latest_instrument_telemetry.parquet"
+        ),
+        (
+            f"{BRONZE_PREFIX}/{BRONZE_QUEUE_FOLDER}/",
+            r"queue_logs_(\d{8})\.parquet",
+            "latest_queue_logs.parquet"
+        ),
+        (
+            f"{BRONZE_PREFIX}/{BRONZE_REAGENTS_FOLDER}/",
+            r"reagent_logs_(\d{8})\.parquet",
+            "latest_reagents_logs.parquet"
+        ),
+        (
+            f"{BRONZE_PREFIX}/{BRONZE_WORKFLOW_FOLDER}/",
+            r"workflow_logs_(\d{8})\.parquet",
+            "latest_workflows_logs.parquet"
+        ),
+    ]
+
+    for prefix, pattern, output_name in bronze_sources:
+        latest_file = get_latest_file(prefix, pattern)
+
+        if latest_file:
+            overwrite_dashboard_file(
+                latest_file,
+                output_name
+            )
+
+        for prefix, pattern, output_name in bronze_sources:
+            latest_file = get_latest_file(prefix, pattern)
+
+            if latest_file:
+                overwrite_dashboard_file(
+                    latest_file,
+                    output_name
+                )
+
     logging.info("Dashboard layer successfully refreshed")
 
     return {
         "statusCode": 200,
-        "body": "Dashboard updated with latest data"
+        "body": "Dashboard updated with latest Gold and Bronze Data"
     }
