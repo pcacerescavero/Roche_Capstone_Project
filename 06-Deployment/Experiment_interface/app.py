@@ -153,8 +153,13 @@ st.caption(f"Last Updated: {last_updated.strftime('%Y-%m-%d %H:%M:%S UTC')}")
 # KPI Section
 # --------------------------------------------------
 total = len(filtered)
-at_risk = len(filtered[filtered["Experiment At Risk"] == 1])
-avg_risk = round(filtered["Operational Risk Score"].mean(), 2)
+
+if total > 0:
+    at_risk = len(filtered[filtered["Experiment At Risk"] == 1])
+    avg_risk = round(filtered["Operational Risk Score"].mean(), 2)
+else:
+    at_risk = 0
+    avg_risk = 0
 
 k1, k2, k3 = st.columns(3)
 k1.metric("Experiments (Filtered)", total)
