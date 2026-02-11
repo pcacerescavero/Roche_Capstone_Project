@@ -24,3 +24,6 @@ boto3
 pyodbc
 pymysql
 sqlalchemy
+
+# Email
+sendgrid
