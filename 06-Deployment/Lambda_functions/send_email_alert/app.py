@@ -62,7 +62,7 @@ def download_parquet(key):
 def extract_top_risks(df, top_n=15):
     return (
         df.filter(pl.col("experiment_at_risk") == 1)
-          .sort("operational_risk_score", descending=True)
+          .sort("experiment_at_risk_score", descending=True)
           .head(top_n)
     )
 
@@ -75,7 +75,7 @@ def generate_insights(df):
     total = df.height
     at_risk = df.filter(pl.col("experiment_at_risk") == 1).height
 
-    avg_probability = round(df["operational_risk_score"].mean(), 3)
+    avg_probability = round(df["experiment_at_risk_score"].mean(), 3)
     risk_pct = round((at_risk / total) * 100, 1) if total > 0 else 0
 
     # Priority breakdown (at-risk only)
@@ -143,7 +143,7 @@ def build_html_email(top_df, insights, report_date):
             <td style="padding:10px;">{r['experiment_type']}</td>
             <td style="padding:10px;">{r['priority_level']}</td>
             <td style="padding:10px; font-weight:bold;">
-                {round(r['operational_risk_score'], 2)}
+                {round(r['experiment_at_risk_score'], 2)}
             </td>
         </tr>
         """
@@ -226,7 +226,7 @@ def build_html_email(top_df, insights, report_date):
             </div>
 
             <p style="margin-top:40px; font-size:12px; color:#6c757d;">
-                operational_risk_score represents the ML model predicted probability
+                Experiment Risk Score represents the ML model predicted probability
                 of delay. experiment_at_risk reflects classification based on the
                 deployed operational threshold.
             </p>
