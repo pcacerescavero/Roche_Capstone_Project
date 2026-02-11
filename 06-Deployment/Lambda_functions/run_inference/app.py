@@ -15,10 +15,10 @@ def lambda_handler(event, context):
         # Flask API endpoint (Stored as Repository Variable in GitHub Actions)
         ML_API_URL = os.environ["ML_API_URL"]
 
-        logging.info(f"Sending POST request to ML API at {ML_API_URL} with blob name: {key}")
+        logging.info(f"Sending POST request to ML API at {ML_API_URL} with object key: {key}")
 
         # Send POST request
-        response = requests.post(ML_API_URL, json={"blob_name": key})
+        response = requests.post(ML_API_URL, json={"object_key": key})
 
         logging.info(f"API Response {response.status_code}: {response.text}")
 
