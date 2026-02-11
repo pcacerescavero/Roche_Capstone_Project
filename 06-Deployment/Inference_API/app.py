@@ -185,8 +185,8 @@ def process():
             "status": "success",
             "input_silver_object": silver_key,
             "archive_object": archive_key,
-            "drift_detected": drift_detected,
-            "model_retrained": retrained,
+            "drift_detected": bool(drift_detected),
+            "model_retrained": bool(retrained),
             "predictions_saved_to": output_key
         }), 200
 
