@@ -31,21 +31,21 @@ PREFIX = f"{GOLD_LAYER}/{DASHBOARD_FOLDER}/"
 # --------------------------------------------------
 @st.cache_data(ttl=300)
 def load_dataset():
-    response = s3.list_objects_v2(Bucket=BUCKET, Prefix=PREFIX)
+    file_key = f"{PREFIX}latest_predictions.parquet"
 
-    files = [
-        obj for obj in response.get("Contents", [])
-        if obj["Key"].endswith(".parquet")
-    ]
-
-    if not files:
-        st.error("No dashboard dataset found.")
+    try:
+        obj = s3.get_object(Bucket=BUCKET, Key=file_key)
+    except s3.exceptions.NoSuchKey:
+        st.error("latest_predictions.parquet not found in S3.")
         st.stop()
 
-    latest = max(files, key=lambda x: x["LastModified"])
-    obj = s3.get_object(Bucket=BUCKET, Key=latest["Key"])
     df = pl.read_parquet(obj["Body"])
-    return latest["LastModified"], df
+
+    # Optional: fetch object metadata for last modified timestamp
+    metadata = s3.head_object(Bucket=BUCKET, Key=file_key)
+    last_modified = metadata["LastModified"]
+
+    return last_modified, df
 
 
 def clean_column_names(df: pd.DataFrame):
