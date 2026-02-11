@@ -8,7 +8,7 @@ import sendgrid
 from sendgrid.helpers.mail import Mail
 
 # --------------------------------------------------
-# AWS / ENV SETUP
+# Environment and AWS S3 Setup
 # --------------------------------------------------
 s3 = boto3.client("s3")
 
@@ -20,15 +20,14 @@ SENDGRID_API_KEY = os.environ["SENDGRID_API_KEY"]
 EMAIL_FROM = os.environ["AWS_EMAIL_FROM"]
 EMAIL_TO = os.environ["AWS_EMAIL_TO"].split(",")
 
+DASHBOARD_URL = os.environ["AWS_S3_DASHBOARD_ENDPOINT"]
+
 TMP_DIR = "/tmp"
 
 # --------------------------------------------------
-# Helpers
+# File Handling and S3 Interaction
 # --------------------------------------------------
 def list_prediction_files():
-    """
-    List prediction files matching predictions_YYYYMMDD.parquet and get the latest one.
-    """
     prefix = f"{GOLD_LAYER}/{PREDICTIONS_FOLDER}/"
     response = s3.list_objects_v2(
         Bucket=BUCKET_NAME,
@@ -57,7 +56,10 @@ def download_parquet(key):
     return local_path
 
 
-def extract_top_risks(df, top_n=20):
+# --------------------------------------------------
+# Experiment Risk Extraction
+# --------------------------------------------------
+def extract_top_risks(df, top_n=15):
     return (
         df.filter(pl.col("experiment_at_risk") == 1)
           .sort("operational_risk_score", descending=True)
@@ -65,66 +67,134 @@ def extract_top_risks(df, top_n=20):
     )
 
 
+# --------------------------------------------------
+# Insights Generator
+# --------------------------------------------------
 def generate_insights(df):
+
     total = df.height
     at_risk = df.filter(pl.col("experiment_at_risk") == 1).height
 
-    avg_risk = round(df["operational_risk_score"].mean(), 2)
+    avg_probability = round(df["operational_risk_score"].mean(), 3)
+    risk_pct = round((at_risk / total) * 100, 1) if total > 0 else 0
 
-    dominant_driver = (
-        "Device & workflow instability"
-        if df["error_rate"].mean() > 0.1
-        else "Queue congestion & resource contention"
+    # Priority breakdown (at-risk only)
+    priority_breakdown = (
+        df.filter(pl.col("experiment_at_risk") == 1)
+          .groupby("priority_level")
+          .count()
+          .sort("count", descending=True)
     )
+
+    priority_summary = []
+    for row in priority_breakdown.iter_rows(named=True):
+        priority_summary.append(
+            f"{row['priority_level']} ({row['count']})"
+        )
+
+    # Determine dominant driver
+    error_mean = df["error_rate"].mean()
+    queue_pressure = df["queue_high_load_fraction"].mean()
+    delay_ratio = df["workflow_overrun_ratio"].mean()
+
+    if error_mean > 0.1:
+        dominant_driver = "Instrument errors and workflow instability"
+    elif queue_pressure > 0.2:
+        dominant_driver = "Queue congestion and resource contention"
+    elif delay_ratio > 1.2:
+        dominant_driver = "Significant workflow overruns"
+    else:
+        dominant_driver = "Operational variability across workflows"
+
+    # Severity classification
+    if risk_pct > 40:
+        severity = "High Operational Risk"
+        severity_color = "#dc3545"
+    elif risk_pct > 20:
+        severity = "Moderate Operational Risk"
+        severity_color = "#ffc107"
+    else:
+        severity = "Low Operational Risk"
+        severity_color = "#28a745"
 
     return {
         "total_experiments": total,
         "at_risk": at_risk,
-        "avg_risk": avg_risk,
-        "dominant_driver": dominant_driver
+        "avg_probability": avg_probability,
+        "risk_pct": risk_pct,
+        "dominant_driver": dominant_driver,
+        "severity": severity,
+        "severity_color": severity_color,
+        "priority_summary": ", ".join(priority_summary)
     }
 
 
+# --------------------------------------------------
+# Email Content Builder
+# --------------------------------------------------
 def build_html_email(top_df, insights, report_date):
+
     rows = ""
 
     for r in top_df.iter_rows(named=True):
         rows += f"""
         <tr>
-            <td>{r['experiment_id']}</td>
-            <td>{r['experiment_type']}</td>
-            <td>{r['priority_level']}</td>
-            <td>{round(r['operational_risk_score'], 2)}</td>
+            <td style="padding:10px;">{r['experiment_id']}</td>
+            <td style="padding:10px;">{r['experiment_type']}</td>
+            <td style="padding:10px;">{r['priority_level']}</td>
+            <td style="padding:10px; font-weight:bold;">
+                {round(r['operational_risk_score'], 2)}
+            </td>
         </tr>
         """
 
+    summary_text = f"""
+    As of {report_date}, {insights['at_risk']} out of
+    {insights['total_experiments']} experiments
+    ({insights['risk_pct']}%) exceed the model threshold
+    and are classified as at risk of workflow delay.
+    The average predicted probability of delay across all
+    experiments is {insights['avg_probability']}.
+    """
+
     return f"""
     <html>
-    <body style="font-family: Arial, Helvetica, sans-serif; background-color:#f8f9fa; padding:20px;">
-        <div style="max-width:800px; margin:auto; background:white; padding:25px; border-radius:8px;">
-            <h2 style="color:#2c3e50;">🧪 Experiment Delay Risk Report</h2>
-            <p><strong>Report date:</strong> {report_date}</p>
+    <body style="margin:0; padding:0; font-family:Arial, Helvetica, sans-serif; background:#f4f6f9;">
+        <div style="max-width:900px; margin:auto; background:white; padding:30px;">
 
-            <p>
-                <strong>{insights['at_risk']}</strong> out of
-                <strong>{insights['total_experiments']}</strong>
-                experiments are currently at risk of delay.
-            </p>
+            <h2 style="color:#2c3e50;">🧪 Lab Experiment Risk Intelligence Report</h2>
+            <p style="color:#6c757d;">Generated on {report_date}</p>
 
-            <ul>
-                <li><strong>Average risk score:</strong> {insights['avg_risk']}</li>
-                <li><strong>Main risk driver:</strong> {insights['dominant_driver']}</li>
-            </ul>
+            <div style="background:#f8f9fa; padding:20px; border-radius:8px;">
+                <h3>Executive Summary</h3>
 
-            <h3 style="margin-top:30px;">Top At-Risk Experiments</h3>
+                <p>{summary_text}</p>
 
-            <table style="border-collapse:collapse; width:100%;">
+                <span style="
+                    background:{insights['severity_color']};
+                    color:white;
+                    padding:8px 14px;
+                    border-radius:20px;
+                    font-weight:bold;
+                    font-size:13px;">
+                    {insights['severity']}
+                </span>
+
+                <ul style="margin-top:15px;">
+                    <li><strong>Main Risk Driver:</strong> {insights['dominant_driver']}</li>
+                    <li><strong>Priority Breakdown (At-Risk):</strong> {insights['priority_summary']}</li>
+                </ul>
+            </div>
+
+            <h3 style="margin-top:30px;">🚨 Top At-Risk Experiments</h3>
+
+            <table style="border-collapse:collapse; width:100%; margin-top:10px;">
                 <thead>
-                    <tr style="background-color:#343a40; color:white;">
-                        <th style="padding:8px;">Experiment</th>
-                        <th style="padding:8px;">Type</th>
-                        <th style="padding:8px;">Priority</th>
-                        <th style="padding:8px;">Risk Score</th>
+                    <tr style="background:#343a40; color:white;">
+                        <th style="padding:10px;">Experiment</th>
+                        <th style="padding:10px;">Type</th>
+                        <th style="padding:10px;">Priority</th>
+                        <th style="padding:10px;">Risk Probability</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -132,72 +202,96 @@ def build_html_email(top_df, insights, report_date):
                 </tbody>
             </table>
 
-            <p style="margin-top:25px;">
-                <strong>📌 Recommendation:</strong><br>
-                Consider prioritizing high-risk experiments earlier in the day,
-                ensuring instrument readiness, and reducing queue congestion
-                for critical workflows.
+            <div style="margin-top:30px; padding:20px; background:#eef2f7; border-radius:8px;">
+                <strong>📌 Recommended Actions</strong>
+                <ul>
+                    <li>Prioritize high-risk workflows earlier in operational windows</li>
+                    <li>Pre-validate instrument readiness for critical workloads</li>
+                    <li>Mitigate queue congestion during peak occupancy</li>
+                    <li>Investigate recurring delay patterns in high-priority categories</li>
+                </ul>
+            </div>
+
+            <div style="text-align:center; margin-top:35px;">
+                <a href="{DASHBOARD_URL}"
+                   style="
+                        background:#007bff;
+                        color:white;
+                        padding:12px 22px;
+                        text-decoration:none;
+                        border-radius:6px;
+                        font-weight:bold;">
+                    🔎 View Full Risk Dashboard
+                </a>
+            </div>
+
+            <p style="margin-top:40px; font-size:12px; color:#6c757d;">
+                operational_risk_score represents the ML model predicted probability
+                of delay. experiment_at_risk reflects classification based on the
+                deployed operational threshold.
             </p>
 
-            <p style="margin-top:30px; font-size:12px; color:#6c757d;">
-                This alert was generated automatically by the Lab Experiment MLOps system.
+            <p style="font-size:12px; color:#6c757d;">
+                Generated automatically by the Lab Experiment Event-Driven MLOps Platform.
             </p>
+
         </div>
     </body>
     </html>
     """
 
 
+# --------------------------------------------------
+# Eemail Sender
+# --------------------------------------------------
 def send_email(html_content):
+
     sg = sendgrid.SendGridAPIClient(api_key=SENDGRID_API_KEY)
 
     message = Mail(
         from_email=EMAIL_FROM,
         to_emails=EMAIL_TO,
-        subject="🧪 Experiment Delay Risk Alert",
+        subject="🧪 Experiment Delay Risk Intelligence Alert",
         html_content=html_content
     )
 
     sg.send(message)
 
+
 # --------------------------------------------------
 # Lambda Handler
 # --------------------------------------------------
 def lambda_handler(event, context):
-    print("Send risk email Lambda triggered")
+
+    print("Risk email Lambda triggered")
     print("Event:", json.dumps(event))
 
-    # 1. Find latest predictions file
     report_date, s3_key = list_prediction_files()
-    print(f"Latest prediction file: {s3_key}")
+    print(f"Using predictions file: {s3_key}")
 
-    # 2. Download + read parquet
     local_path = download_parquet(s3_key)
     df = pl.read_parquet(local_path)
 
-    # 3. Extract top risks
     top_risks = extract_top_risks(df)
 
     if top_risks.height == 0:
-        print("No experiments at risk — email not sent")
+        print("No experiments classified as at risk — no email sent")
         return {"status": "no_risk_detected"}
 
-    # 4. Generate insights
     insights = generate_insights(df)
 
-    # 5. Build email
     html = build_html_email(
         top_risks,
         insights,
         report_date.strftime("%Y-%m-%d")
     )
 
-    # 6. Send email
     send_email(html)
 
     print("Risk email successfully sent")
 
     return {
         "status": "email_sent",
-        "experiments_at_risk": insights["at_risk"]
+        "experiments_at_risk": insights["at_risk"],
+        "risk_percentage": insights["risk_pct"]
     }

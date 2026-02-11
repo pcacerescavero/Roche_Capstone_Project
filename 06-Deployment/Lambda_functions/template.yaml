@@ -60,6 +60,8 @@ Parameters:
   SendGridApiKey:
     Type: String
     NoEcho: true
+  DashboardUrl:
+    Type: String
 
 # ------------------------------------------------------------
 # Resources
@@ -175,6 +177,7 @@ Resources:
           SENDGRID_API_KEY: !Ref SendGridApiKey
           AWS_EMAIL_FROM: !Ref EmailFrom
           AWS_EMAIL_TO: !Ref EmailTo
+          AWS_S3_DASHBOARD_ENDPOINT: !Ref DashboardUrl
 
   # ----------------------------------------------------------
   # 4️. Dashboard Data Sync
