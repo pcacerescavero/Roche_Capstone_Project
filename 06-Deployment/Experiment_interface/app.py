@@ -168,28 +168,40 @@ st.divider()
 st.subheader("📊 Advanced Analytics Dashboard")
 
 tableau_html = """
-<div class='tableauPlaceholder' id='viz1' style='position: relative'>
-    <object class='tableauViz'>
-        <param name='host_url' value='https://public.tableau.com/' />
-        <param name='embed_code_version' value='3' />
-        <param name='name' value='MedicalSupplierAnalysis/Dashboard1' />
-        <param name='tabs' value='no' />
-        <param name='toolbar' value='yes' />
-        <param name='device' value='desktop' />
-    </object>
+<style>
+.tableau-container {
+    width: 100%;
+}
+</style>
+
+<div class='tableau-container'>
+    <div class='tableauPlaceholder' id='viz1' style='width: 100%;'>
+        <object class='tableauViz' style='width: 100%; height: 850px;'>
+            <param name='host_url' value='https://public.tableau.com/' />
+            <param name='embed_code_version' value='3' />
+            <param name='name' value='MedicalSupplierAnalysis/Dashboard1' />
+            <param name='tabs' value='no' />
+            <param name='toolbar' value='yes' />
+            <param name='device' value='desktop' />
+        </object>
+    </div>
 </div>
+
 <script type='text/javascript'>
     var divElement = document.getElementById('viz1');
     var vizElement = divElement.getElementsByTagName('object')[0];
-    vizElement.style.width='100%';
-    vizElement.style.height='850px';
-    var scriptElement = document.createElement('script');
-    scriptElement.src = 'https://public.tableau.com/javascripts/api/viz_v1.js';
-    vizElement.parentNode.insertBefore(scriptElement, vizElement);
+
+    function resizeViz() {
+        vizElement.style.width = "100%";
+        vizElement.style.height = "850px";
+    }
+
+    resizeViz();
+    window.addEventListener("resize", resizeViz);
 </script>
 """
 
-st.components.v1.html(tableau_html, height=850, scrolling=False)
+st.components.v1.html(tableau_html, height=870, scrolling=False)
 
 # --------------------------------------------------
 # Risk Intelligence Section
