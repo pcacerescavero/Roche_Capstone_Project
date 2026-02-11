@@ -204,15 +204,17 @@ Resources:
     Type: AWS::Events::Rule
     Properties:
       EventPattern:
-        source: [aws.s3]
-        detail-type: ["Object Created"]
+        source:
+          - aws.s3
+        detail-type:
+          - Object Created
         detail:
           bucket:
-            name: [!Ref AWSS3Bucket]
+            name:
+              - !Ref AWSS3Bucket
           object:
             key:
-              prefix:
-                - !Sub "${BronzeLayerPrefix}/"
+              - prefix: !Sub "${BronzeLayerPrefix}/"
       Targets:
         - Arn: !GetAtt ConsolidateDatasetFunction.Arn
           Id: RawToSilverTarget
@@ -221,15 +223,17 @@ Resources:
     Type: AWS::Events::Rule
     Properties:
       EventPattern:
-        source: [aws.s3]
-        detail-type: ["Object Created"]
+        source:
+          - aws.s3
+        detail-type:
+          - Object Created
         detail:
           bucket:
-            name: [!Ref AWSS3Bucket]
+            name:
+              - !Ref AWSS3Bucket
           object:
             key:
-              prefix:
-                - !Sub "${SilverLayerPrefix}/${SilverExperimentsFolder}/"
+              - prefix: !Sub "${SilverLayerPrefix}/${SilverExperimentsFolder}/"
       Targets:
         - Arn: !GetAtt RunInferenceFunction.Arn
           Id: SilverToInferenceTarget
@@ -238,15 +242,17 @@ Resources:
     Type: AWS::Events::Rule
     Properties:
       EventPattern:
-        source: [aws.s3]
-        detail-type: ["Object Created"]
+        source:
+          - aws.s3
+        detail-type:
+          - Object Created
         detail:
           bucket:
-            name: [!Ref AWSS3Bucket]
+            name:
+              - !Ref AWSS3Bucket
           object:
             key:
-              prefix:
-                - !Sub "${GoldLayerPrefix}/${GoldPredictionsFolder}/"
+              - prefix: !Sub "${GoldLayerPrefix}/${GoldPredictionsFolder}/"
       Targets:
         - Arn: !GetAtt SendRiskEmailFunction.Arn
           Id: GoldToEmailTarget
