@@ -255,17 +255,19 @@ Resources:
     Type: AWS::Events::Rule
     Properties:
       EventPattern:
-        source: [aws.s3]
-        detail-type: ["Object Created"]
+        source:
+          - aws.s3
+        detail-type:
+          - Object Created
         detail:
           bucket:
-            name: [!Ref AWSS3Bucket]
+            name:
+              - !Ref AWSS3Bucket
           object:
             key:
-              prefix:
-                - !Sub "${ArchiveLayerPrefix}/"
-                - !Sub "${GoldLayerPrefix}/${GoldPredictionsFolder}/"
-                - !Sub "${GoldLayerPrefix}/${GoldVariableImportanceFolder}/"
+              - prefix: !Sub "${ArchiveLayerPrefix}/"
+              - prefix: !Sub "${GoldLayerPrefix}/${GoldPredictionsFolder}/"
+              - prefix: !Sub "${GoldLayerPrefix}/${GoldVariableImportanceFolder}/"
       Targets:
         - Arn: !GetAtt DashboardDataFunction.Arn
           Id: DashboardDataTarget
