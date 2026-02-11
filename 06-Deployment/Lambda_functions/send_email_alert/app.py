@@ -81,7 +81,7 @@ def generate_insights(df):
     # Priority breakdown (at-risk only)
     priority_breakdown = (
         df.filter(pl.col("experiment_at_risk") == 1)
-          .groupby("priority_level")
+          .group_by("priority_level")
           .count()
           .sort("count", descending=True)
     )
