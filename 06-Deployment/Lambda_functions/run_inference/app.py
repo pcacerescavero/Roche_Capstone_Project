@@ -22,5 +22,13 @@ def lambda_handler(event, context):
 
         logging.info(f"API Response {response.status_code}: {response.text}")
 
+        return {
+            "statusCode": response.status_code,
+            "body": json.dumps({
+                "message": "Inference completed",
+                "api_response": response.json()
+            })
+        }
+
     except Exception as e:
         logging.error(f"Error processing S3 event: {e}")
