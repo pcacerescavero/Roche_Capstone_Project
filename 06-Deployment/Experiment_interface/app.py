@@ -49,14 +49,12 @@ def load_dataset():
 
 
 def clean_column_names(df: pd.DataFrame):
-    """
-    Remove underscores, remove hyphens,
-    convert to Title Case.
-    """
     df.columns = (
         df.columns
+        .str.strip()
         .str.replace("_", " ", regex=False)
         .str.replace("-", " ", regex=False)
+        .str.replace(r"\s+", " ", regex=True)
         .str.title()
     )
     return df
@@ -67,20 +65,50 @@ df_pd = df.to_pandas()
 df_pd = clean_column_names(df_pd)
 
 # --------------------------------------------------
+# Schema Validation
+# --------------------------------------------------
+required_columns = [
+    "Experiment Id",
+    "Experiment Type",
+    "Priority Level",
+    "Experiment At Risk Score",
+    "Experiment At Risk",
+    "Instrument Type"
+]
+
+missing = [col for col in required_columns if col not in df_pd.columns]
+
+if missing:
+    st.error(f"Missing required columns: {missing}")
+    st.write("Available columns:", df_pd.columns.tolist())
+    st.stop()
+
+# Ensure numeric safety
+df_pd["Experiment At Risk Score"] = pd.to_numeric(
+    df_pd["Experiment At Risk Score"],
+    errors="coerce"
+)
+
+df_pd["Experiment At Risk"] = pd.to_numeric(
+    df_pd["Experiment At Risk"],
+    errors="coerce"
+)
+
+# --------------------------------------------------
 # Sidebar Filters
 # --------------------------------------------------
 st.sidebar.header("🔎 Filter Experiments")
 
 experiment_types = st.sidebar.multiselect(
     "Experiment Type",
-    sorted(df_pd["Experiment Type"].unique()),
-    default=df_pd["Experiment Type"].unique()
+    sorted(df_pd["Experiment Type"].dropna().unique()),
+    default=sorted(df_pd["Experiment Type"].dropna().unique())
 )
 
 priority_levels = st.sidebar.multiselect(
     "Priority Level",
-    sorted(df_pd["Priority Level"].unique()),
-    default=df_pd["Priority Level"].unique()
+    sorted(df_pd["Priority Level"].dropna().unique()),
+    default=sorted(df_pd["Priority Level"].dropna().unique())
 )
 
 risk_range = st.sidebar.slider(
@@ -173,6 +201,7 @@ with col2:
         .mean()
         .reset_index()
     )
+
     fig2 = px.bar(
         risk_by_instrument,
         x="Instrument Type",
@@ -200,16 +229,19 @@ st.dataframe(top_risk, use_container_width=True)
 st.divider()
 st.subheader("🔬 Experiment Drill-Down")
 
-selected_id = st.selectbox(
-    "Select Experiment",
-    filtered["Experiment Id"].unique()
-)
+if len(filtered) > 0:
+    selected_id = st.selectbox(
+        "Select Experiment",
+        filtered["Experiment Id"].unique()
+    )
 
-selected_exp = filtered[
-    filtered["Experiment Id"] == selected_id
-]
+    selected_exp = filtered[
+        filtered["Experiment Id"] == selected_id
+    ]
 
-st.write(selected_exp.T)
+    st.write(selected_exp.T)
+else:
+    st.info("No experiments match current filters.")
 
 # --------------------------------------------------
 # Footer
