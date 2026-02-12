@@ -343,7 +343,7 @@ def build_html_email(top_df, insights, llm_output, report_date):
     <h2 style="color:#003366;">Lab Experiment Delay Risk Briefing</h2>
 
     <p style="color:#6c757d;">
-    Report generated on {report_date.strftime("%d-%m-%Y")}
+    Report generated on {report_date}
     </p>
 
     <!-- Executive Summary -->
