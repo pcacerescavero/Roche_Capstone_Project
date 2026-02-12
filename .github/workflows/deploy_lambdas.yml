@@ -10,14 +10,14 @@ on:
 
 jobs:
   deploy:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04   # Pin runner version for stability
 
     steps:
       # -------------------------------------------------
       # 1. Checkout repository
       # -------------------------------------------------
       - name: Checkout repo
-        uses: actions/checkout@v3
+        uses: actions/checkout@v4
 
       # -------------------------------------------------
       # 2. Configure AWS credentials
@@ -36,13 +36,19 @@ jobs:
         uses: aws-actions/amazon-ecr-login@v2
 
       # -------------------------------------------------
-      # 4. Set commit SHA as image tag
+      # 4. Setup Docker Buildx (stable builder)
+      # -------------------------------------------------
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      # -------------------------------------------------
+      # 5. Set image tag (short SHA)
       # -------------------------------------------------
       - name: Set image tag
         run: echo "IMAGE_TAG=${GITHUB_SHA::8}" >> $GITHUB_ENV
 
       # -------------------------------------------------
-      # 5. Build Consolidate Dataset Lambda
+      # 6. Reusable build function
       # -------------------------------------------------
       - name: Build Consolidate Dataset Lambda
         id: consolidate
@@ -53,15 +59,15 @@ jobs:
           aws ecr describe-repositories --repository-names ${REPO_NAME} || \
             aws ecr create-repository --repository-name ${REPO_NAME}
 
-          docker build -t ${REPO_NAME} 06-Deployment/Lambda_functions/consolidate_dataset
-          docker tag ${REPO_NAME}:latest ${IMAGE_URI}
-          docker push ${IMAGE_URI}
+          docker buildx build \
+            --platform linux/amd64 \
+            --provenance=false \
+            --push \
+            -t ${IMAGE_URI} \
+            06-Deployment/Lambda_functions/consolidate_dataset
 
           echo "image_uri=${IMAGE_URI}" >> $GITHUB_OUTPUT
 
-      # -------------------------------------------------
-      # 6. Build Run Inference Lambda
-      # -------------------------------------------------
       - name: Build Run Inference Lambda
         id: inference
         run: |
@@ -71,15 +77,15 @@ jobs:
           aws ecr describe-repositories --repository-names ${REPO_NAME} || \
             aws ecr create-repository --repository-name ${REPO_NAME}
 
-          docker build -t ${REPO_NAME} 06-Deployment/Lambda_functions/run_inference
-          docker tag ${REPO_NAME}:latest ${IMAGE_URI}
-          docker push ${IMAGE_URI}
+          docker buildx build \
+            --platform linux/amd64 \
+            --provenance=false \
+            --push \
+            -t ${IMAGE_URI} \
+            06-Deployment/Lambda_functions/run_inference
 
           echo "image_uri=${IMAGE_URI}" >> $GITHUB_OUTPUT
 
-      # -------------------------------------------------
-      # 7. Build Send Risk Email Lambda
-      # -------------------------------------------------
       - name: Build Send Risk Email Lambda
         id: sendemail
         run: |
@@ -89,15 +95,15 @@ jobs:
           aws ecr describe-repositories --repository-names ${REPO_NAME} || \
             aws ecr create-repository --repository-name ${REPO_NAME}
 
-          docker build -t ${REPO_NAME} 06-Deployment/Lambda_functions/send_email_alert
-          docker tag ${REPO_NAME} ${IMAGE_URI}
-          docker push ${IMAGE_URI}
+          docker buildx build \
+            --platform linux/amd64 \
+            --provenance=false \
+            --push \
+            -t ${IMAGE_URI} \
+            06-Deployment/Lambda_functions/send_email_alert
 
           echo "image_uri=${IMAGE_URI}" >> $GITHUB_OUTPUT
 
-      # -------------------------------------------------
-      # 8. Build Dashboard Data Lambda
-      # -------------------------------------------------
       - name: Build Dashboard Data Lambda
         id: dashboard
         run: |
@@ -107,14 +113,17 @@ jobs:
           aws ecr describe-repositories --repository-names ${REPO_NAME} || \
             aws ecr create-repository --repository-name ${REPO_NAME}
 
-          docker build -t ${REPO_NAME} 06-Deployment/Lambda_functions/dashboard_data
-          docker tag ${REPO_NAME} ${IMAGE_URI}
-          docker push ${IMAGE_URI}
+          docker buildx build \
+            --platform linux/amd64 \
+            --provenance=false \
+            --push \
+            -t ${IMAGE_URI} \
+            06-Deployment/Lambda_functions/dashboard_data
 
           echo "image_uri=${IMAGE_URI}" >> $GITHUB_OUTPUT
 
       # -------------------------------------------------
-      # 9. Deploy SAM Stack
+      # 7. Deploy SAM Stack
       # -------------------------------------------------
       - name: Deploy SAM Stack
         run: |
