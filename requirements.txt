@@ -8,6 +8,7 @@ numpy
 # Machine Learning
 scikit-learn
 xgboost
+lightgbm
 
 # Visualization
 matplotlib
