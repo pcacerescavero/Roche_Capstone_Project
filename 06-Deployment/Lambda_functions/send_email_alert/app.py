@@ -29,7 +29,6 @@ TMP_DIR = "/tmp"
 s3 = boto3.client("s3")
 bedrock = boto3.client("bedrock-runtime")
 
-
 # --------------------------------------------------
 # S3 File Handling
 # --------------------------------------------------
@@ -59,7 +58,6 @@ def download_parquet(key):
     s3.download_file(BUCKET_NAME, key, local_path)
     return local_path
 
-
 # --------------------------------------------------
 # Risk Extraction
 # --------------------------------------------------
@@ -71,7 +69,6 @@ def extract_top_risks(df, top_n=15):
           .head(top_n)
     )
 
-
 # --------------------------------------------------
 # Insight Generation
 # --------------------------------------------------
@@ -80,7 +77,6 @@ def generate_insights(df):
 
     total = df.height
     at_risk = df.filter(pl.col("experiment_at_risk") == 1).height
-
     avg_probability = round(float(df["experiment_at_risk_score"].mean()), 3)
     risk_pct = round((at_risk / total) * 100, 1) if total > 0 else 0
 
@@ -95,17 +91,19 @@ def generate_insights(df):
         for row in priority_breakdown.iter_rows(named=True)
     }
 
-    # Ordered priority bullets
+    # Ordered priority impact
     priority_order = ["Critical", "High", "Medium", "Low"]
-
-    priority_bullets = []
+    bullets = []
     for level in priority_order:
         if level in priority_dict:
-            priority_bullets.append(
+            bullets.append(
                 f"<li><strong>{level}</strong>: {priority_dict[level]} experiments</li>"
             )
 
-    priority_html = "<ul style='margin-top:8px;'>" + "".join(priority_bullets) + "</ul>"
+    priority_html = "<ul style='margin-top:8px;'>" + "".join(bullets) + "</ul>"
+
+    critical_count = priority_dict.get("Critical", 0)
+    critical_pct = round((critical_count / at_risk) * 100, 1) if at_risk > 0 else 0
 
     error_mean = float(df["error_rate"].mean())
     queue_pressure = float(df["queue_high_load_fraction"].mean())
@@ -114,12 +112,15 @@ def generate_insights(df):
     if risk_pct > 40:
         severity = "High Operational Risk"
         severity_color = "#dc3545"
+        stability_label = "Systemically Elevated"
     elif risk_pct > 20:
         severity = "Moderate Operational Risk"
         severity_color = "#ffc107"
+        stability_label = "Elevated but Contained"
     else:
         severity = "Low Operational Risk"
         severity_color = "#28a745"
+        stability_label = "Operationally Stable"
 
     return {
         "total_experiments": total,
@@ -127,68 +128,87 @@ def generate_insights(df):
         "avg_probability": avg_probability,
         "risk_pct": risk_pct,
         "priority_html": priority_html,
+        "critical_at_risk_pct": critical_pct,
         "error_rate_mean": round(error_mean, 3),
         "queue_pressure_mean": round(queue_pressure, 3),
         "workflow_overrun_ratio_mean": round(delay_ratio, 3),
         "severity": severity,
-        "severity_color": severity_color
+        "severity_color": severity_color,
+        "stability_label": stability_label
     }
 
-
 # --------------------------------------------------
-# LLM PromPT Builder
+# LLM Prompt Builder
 # --------------------------------------------------
 
 def build_llm_prompt(metrics):
 
     return f"""
-    You are a senior operational risk intelligence analyst supporting a pharmaceutical laboratory.
+        You are a senior operational risk intelligence analyst supporting a pharmaceutical laboratory executive team.
 
-    Using the structured metrics below, produce a detailed but concise executive briefing.
+        Your task is to transform structured ML metrics into a high-quality executive briefing suitable for senior lab leadership.
 
-    Generate:
+        The briefing must be analytical, forward-looking, and operationally grounded.
 
-    1. executive_summary:
-    - 5–8 professional sentences.
-    - Explain what the numbers mean in operational terms.
-    - Provide context for scientists and lab managers.
+        Generate the following sections:
 
-    2. risk_interpretation:
-    - 3–5 sentences.
-    - Explain what may be driving the elevated delay probability.
-    - Connect operational drivers (queue pressure, errors, overruns).
+        1. executive_summary:
+        - 6–10 sentences.
+        - Frame overall risk posture.
+        - Explain operational implications.
+        - Highlight whether risk is manageable, escalating, or concentrated.
 
-    3. recommendations:
-    - 4–6 detailed, actionable recommendations.
-    - Each recommendation should be 2–3 full sentences.
-    - Practical, operational, and specific.
+        2. operational_risk_posture:
+        - 3–5 sentences.
+        - Assess system stability.
+        - Indicate whether current risk requires immediate intervention or monitoring.
 
-    IMPORTANT:
-    - Do NOT exaggerate.
-    - Do NOT invent data.
-    - Base reasoning only on provided metrics.
-    - Maintain professional tone suitable for pharmaceutical stakeholders.
-    - Return ONLY valid JSON.
-    - No markdown.
+        3. driver_analysis:
+        - 3–5 sentences.
+        - Explain dominant operational drivers (queue pressure, errors, workflow overruns).
+        - Reference relative magnitude of metrics.
 
-    Metrics:
-    {json.dumps(metrics, indent=2)}
+        4. recommendations:
+        Provide 3 structured categories:
 
-    Return JSON format:
+        {{
+            "immediate_actions": [ ... ],
+            "operational_adjustments": [ ... ],
+            "strategic_considerations": [ ... ]
+        }}
 
-    {{
-    "executive_summary": "...",
-    "risk_interpretation": "...",
-    "recommendations": [
-        "...",
-        "...",
-        "..."
-    ]
-    }}
-    """
+        - Immediate: urgent containment steps (24–48h)
+        - Operational: scheduling or resource changes
+        - Strategic: process or systemic improvements
+
+        IMPORTANT RULES:
+        - Do NOT exaggerate.
+        - Do NOT invent data.
+        - Base reasoning ONLY on provided metrics.
+        - Maintain professional pharma tone.
+        - Be analytical, not generic.
+        - Return ONLY valid JSON.
+        - No markdown.
+
+        Metrics:
+        {json.dumps(metrics, indent=2)}
+
+        Return JSON format:
+
+        {{
+        "executive_summary": "...",
+        "operational_risk_posture": "...",
+        "driver_analysis": "...",
+        "recommendations": {{
+            "immediate_actions": ["..."],
+            "operational_adjustments": ["..."],
+            "strategic_considerations": ["..."]
+        }}
+        }}
+"""
 
 # --------------------------------------------------
-# Berdrock LLM Caller
+# Bedrock LLM Interaction
 # --------------------------------------------------
 
 def call_model(model_id, prompt):
@@ -196,15 +216,12 @@ def call_model(model_id, prompt):
     response = bedrock.converse(
         modelId=model_id,
         inferenceConfig={
-            "maxTokens": 1000,
-            "temperature": 0.2,
+            "maxTokens": 1200,
+            "temperature": 0.25,
             "topP": 0.9
         },
         messages=[
-            {
-                "role": "user",
-                "content": [{"text": prompt}]
-            }
+            {"role": "user", "content": [{"text": prompt}]}
         ]
     )
 
@@ -218,40 +235,47 @@ def generate_llm_output(metrics):
 
     try:
         return call_model(PRIMARY_MODEL, prompt)
-    except Exception as e:
-        print("Primary model failed:", str(e))
-
+    except Exception:
         try:
             return call_model(FALLBACK_MODEL, prompt)
-        except Exception as e2:
-            print("Fallback model failed:", str(e2))
+        except Exception:
             return None
 
 # --------------------------------------------------
-# Rule-Based Fallback Output
+# Rule-Based Fallback
 # --------------------------------------------------
 
 def fallback_output(metrics):
 
     return {
-        "executive_summary": (
-            f"{metrics['at_risk']} out of {metrics['total_experiments']} experiments "
-            f"currently exceed the delay threshold, representing {metrics['risk_pct']}% "
-            "of active workflows. Operational pressure may require proactive scheduling adjustments."
-        ),
-        "risk_interpretation": (
-            "Workflow variability and queue congestion appear to be contributing "
-            "to elevated delay probabilities. Monitoring operational bottlenecks "
-            "and instrument readiness may reduce compounding effects."
-        ),
-        "recommendations": [
-            "Prioritize high-risk experiments earlier in scheduling windows to reduce peak congestion impact.",
-            "Confirm instrument readiness and calibration stability before initiating critical workflows.",
-            "Monitor queue load distribution and rebalance experiments where capacity allows.",
-            "Investigate recurring workflow overrun patterns for systemic process improvement."
-        ]
-    }
+        "executive_summary":
+            f"{metrics['at_risk']} of {metrics['total_experiments']} experiments "
+            f"({metrics['risk_pct']}%) exceed the delay threshold. "
+            "Operational pressure warrants monitoring and targeted scheduling adjustments.",
 
+        "operational_risk_posture":
+            "The system remains stable but shows elevated risk concentration. "
+            "Proactive coordination may prevent downstream compounding delays.",
+
+        "driver_analysis":
+            "Workflow overruns and queue pressure appear to be contributing "
+            "to elevated delay probabilities across shared instrument resources.",
+
+        "recommendations": {
+            "immediate_actions": [
+                "Prioritize critical and high-risk experiments in upcoming scheduling windows.",
+                "Validate instrument calibration before initiating sensitive workflows."
+            ],
+            "operational_adjustments": [
+                "Redistribute workload across available instruments where capacity allows.",
+                "Review queue distribution patterns to reduce bottlenecks."
+            ],
+            "strategic_considerations": [
+                "Investigate recurring workflow overrun patterns for systemic optimization.",
+                "Evaluate resource allocation strategies during peak laboratory hours."
+            ]
+        }
+    }
 
 # --------------------------------------------------
 # Email Builder
@@ -273,13 +297,15 @@ def build_html_email(top_df, insights, llm_output, report_date):
         </tr>
         """
 
-    rec_html = "".join(
-        [f"<li style='margin-bottom:8px;'>{rec}</li>" for rec in llm_output["recommendations"]]
-    )
+    rec = llm_output["recommendations"]
+
+    immediate = "".join([f"<li>{r}</li>" for r in rec["immediate_actions"]])
+    operational = "".join([f"<li>{r}</li>" for r in rec["operational_adjustments"]])
+    strategic = "".join([f"<li>{r}</li>" for r in rec["strategic_considerations"]])
 
     return f"""
     <html>
-    <body style="margin:0; padding:0; font-family:Arial, Helvetica, sans-serif; background:#f4f6f9;">
+    <body style="font-family:Arial; background:#f4f6f9; padding:30px;">
     <div style="max-width:950px; margin:auto; background:white; padding:30px;">
 
     <h2 style="color:#003366;">🧪 Roche Lab Experiment Delay Risk Briefing</h2>
@@ -287,19 +313,17 @@ def build_html_email(top_df, insights, llm_output, report_date):
 
     <div style="background:#f8f9fa; padding:22px; border-radius:8px;">
         <h3>Executive Summary</h3>
-        <p style="line-height:1.6;">{llm_output['executive_summary']}</p>
+        <p>{llm_output['executive_summary']}</p>
 
-        <h4>Risk Interpretation</h4>
-        <p style="line-height:1.6;">{llm_output['risk_interpretation']}</p>
+        <h3>Operational Risk Posture</h3>
+        <p>{llm_output['operational_risk_posture']}</p>
+
+        <h3>Primary Risk Drivers</h3>
+        <p>{llm_output['driver_analysis']}</p>
 
         <div style="margin-top:15px;">
-            <span style="
-                background:{insights['severity_color']};
-                color:white;
-                padding:8px 14px;
-                border-radius:20px;
-                font-weight:bold;">
-                {insights['severity']}
+            <span style="background:{insights['severity_color']}; color:white; padding:8px 14px; border-radius:20px;">
+                {insights['severity']} — {insights['stability_label']}
             </span>
         </div>
 
@@ -309,46 +333,47 @@ def build_html_email(top_df, insights, llm_output, report_date):
         </div>
     </div>
 
-    <div style="margin-top:30px;">
-        <h3>📌 Recommended Operational Actions</h3>
-        <ul style="line-height:1.7;">
-            {rec_html}
-        </ul>
-    </div>
+    <h3 style="margin-top:30px;">📌 Immediate Actions (24–48 Hours)</h3>
+    <ul>{immediate}</ul>
+
+    <h3>⚙ Operational Adjustments</h3>
+    <ul>{operational}</ul>
+
+    <h3>📈 Strategic Considerations</h3>
+    <ul>{strategic}</ul>
 
     <h3 style="margin-top:35px;">🚨 Experiments Requiring Immediate Attention</h3>
 
-    <table style="width:100%; border-collapse:collapse; table-layout:fixed; font-size:14px; margin-top:10px;">
-        <thead>
-            <tr style="background:#343a40; color:white;">
-                <th style="padding:10px;">Experiment</th>
-                <th style="padding:10px;">Type</th>
-                <th style="padding:10px;">Instrument</th>
-                <th style="padding:10px;">Priority</th>
-                <th style="padding:10px;">Overrun Ratio</th>
-                <th style="padding:10px;">Delay Probability</th>
-            </tr>
-        </thead>
-        <tbody>{rows}</tbody>
+    <table style="width:100%; border-collapse:collapse; table-layout:fixed; font-size:14px;">
+    <thead>
+    <tr style="background:#343a40; color:white;">
+    <th>Experiment</th>
+    <th>Type</th>
+    <th>Instrument</th>
+    <th>Priority</th>
+    <th>Overrun Ratio</th>
+    <th>Delay Probability</th>
+    </tr>
+    </thead>
+    <tbody>{rows}</tbody>
     </table>
 
     <div style="text-align:center; margin-top:35px;">
-        <a href="{DASHBOARD_URL}"
-        style="background:#005eb8; color:white; padding:12px 24px; text-decoration:none; border-radius:6px; font-weight:bold;">
-            🔎 Access Full Risk Dashboard
-        </a>
+    <a href="{DASHBOARD_URL}"
+    style="background:#005eb8; color:white; padding:12px 24px; text-decoration:none; border-radius:6px;">
+    🔎 Access Full Risk Dashboard
+    </a>
     </div>
 
-    <hr style="margin-top:40px; border:none; border-top:1px solid #ddd;">
+    <hr style="margin-top:40px;">
 
     <p style="font-size:12px; color:#6c757d;">
-    <strong>Model Notes:</strong><br>
-    • Experiment At Risk Score represents the ML-estimated probability of delay.<br>
-    • Experiment At Risk reflects classification based on the deployed threshold.
+    Delay Probability represents the probability of delay calculated by the ML model.<br>
+    Experimetn At Risk reflects the classification threshold applied to the Delay Probability.
     </p>
 
     <p style="font-size:12px; color:#6c757d;">
-    Generated automatically by the Roche Lab Event-Driven MLOps Intelligence Platform Powered by Amazon Web Services.
+    Generated automatically by the Roche Lab Event-Driven MLOps Intelligence Platform Powered by Amazon Web Services (AWS).
     </p>
 
     </div>
@@ -360,14 +385,16 @@ def build_html_email(top_df, insights, llm_output, report_date):
 # Email Sender
 # --------------------------------------------------
 
-def send_email(html_content):
+def send_email(html_content, insights):
 
     sg = sendgrid.SendGridAPIClient(api_key=SENDGRID_API_KEY)
+
+    subject = f"🧪 {insights['severity']} — {insights['risk_pct']}% Workflows At Risk"
 
     message = Mail(
         from_email=EMAIL_FROM,
         to_emails=EMAIL_TO,
-        subject="🧪 Experiment Delay Risk Intelligence Alert",
+        subject=subject,
         html_content=html_content
     )
 
@@ -402,7 +429,7 @@ def lambda_handler(event, context):
         report_date.strftime("%Y-%m-%d")
     )
 
-    send_email(html)
+    send_email(html, insights)
 
     return {
         "status": "email_sent",
