@@ -290,31 +290,31 @@ def build_html_email(top_df, insights, llm_output, report_date):
     for r in top_df.iter_rows(named=True):
         experiment_id = r["experiment_id"]
 
-    rows += f"""
-    <tr>
-        <td style="padding:10px; text-align:center;">
-            <a href="{DASHBOARD_URL}?experiment_id={experiment_id}"
-            target="_blank"
-            style="color:#005eb8; text-decoration:none; font-weight:bold;">
-            {experiment_id}
-            </a>
-        </td>
-        <td style="padding:10px; text-align:center;">
-            {r['experiment_type']}
-        </td>
-        <td style="padding:10px; text-align:center;">
-            {r['instrument_type']}
-        </td>
-        <td style="padding:10px; text-align:center;">
-            {r['priority_level']}
-        </td>
-        <td style="padding:10px; text-align:center;">
-            {round(r['workflow_overrun_ratio'], 2)}
-        </td>
-        <td style="padding:10px; text-align:center; font-weight:bold;">
-            {round(r['experiment_at_risk_score'] * 100, 1)}%
-        </td>
-    </tr>
+        rows += f"""
+        <tr>
+            <td style="padding:10px; text-align:center;">
+                <a href="{DASHBOARD_URL}?experiment_id={experiment_id}"
+                target="_blank"
+                style="color:#005eb8; text-decoration:none; font-weight:bold;">
+                {experiment_id}
+                </a>
+            </td>
+            <td style="padding:10px; text-align:center;">
+                {r['experiment_type']}
+            </td>
+            <td style="padding:10px; text-align:center;">
+                {r['instrument_type']}
+            </td>
+            <td style="padding:10px; text-align:center;">
+                {r['priority_level']}
+            </td>
+            <td style="padding:10px; text-align:center;">
+                {round(r['workflow_overrun_ratio'], 2)}
+            </td>
+            <td style="padding:10px; text-align:center; font-weight:bold;">
+                {round(r['experiment_at_risk_score'] * 100, 1)}%
+            </td>
+        </tr>
     """
 
     rec = llm_output["recommendations"]
@@ -389,7 +389,7 @@ def build_html_email(top_df, insights, llm_output, report_date):
     </div>
 
     <h3>
-    Experiments Requiring Immediate Attention – Top {top_df.height} Critical Experiments
+    Experiments Requiring Immediate Attention – Top {top_df.height} Critical and High Priority Experiments
     </h3>
 
     <table width="100%" cellpadding="0" cellspacing="0" 
