@@ -2,10 +2,11 @@ import os
 import re
 import json
 import boto3
+import base64
 import polars as pl
 from datetime import datetime
 import sendgrid
-from sendgrid.helpers.mail import Mail
+from sendgrid.helpers.mail import Mail, Attachment, FileContent, FileName, FileType, Disposition, ContentId
 
 # --------------------------------------------------
 # Environment Variables & AWS Clients
@@ -279,30 +280,11 @@ def fallback_output(metrics):
         }
     }
 
-#--------------------------------------------------
-# Logo Handling
-#--------------------------------------------------
-
-import base64
-
-def load_logo_base64():
-    logo_key = f"{GOLD_LAYER}/{RESOURCES}/{LOGO_NAME}.png"
-    local_logo = f"{TMP_DIR}/{LOGO_NAME}.png"
-
-    s3.download_file(BUCKET_NAME, logo_key, local_logo)
-
-    with open(local_logo, "rb") as image_file:
-        encoded_string = base64.b64encode(image_file.read()).decode("utf-8")
-
-    return f"data:image/png;base64,{encoded_string}"
-
 # --------------------------------------------------
 # Email Builder
 # --------------------------------------------------
 
 def build_html_email(top_df, insights, llm_output, report_date):
-
-    logo_base64 = load_logo_base64()
 
     rows = ""
     for r in top_df.iter_rows(named=True):
@@ -349,7 +331,7 @@ def build_html_email(top_df, insights, llm_output, report_date):
 
     <!-- Logo -->
     <div style="text-align:left;">
-        <img src="{logo_base64}" style="height:45px; margin-bottom:20px;">
+        <img src="cid:{LOGO_NAME}" style="height:45px; margin-bottom:20px;">
     </div>
 
     <h2 style="color:#003366;">Lab Experiment Delay Risk Briefing</h2>
@@ -410,18 +392,17 @@ def build_html_email(top_df, insights, llm_output, report_date):
     Experiments Requiring Immediate Attention – Top {top_df.height} Critical Experiments
     </h3>
 
-    <table style="width:100%; border-collapse:collapse; font-size:14px; margin-top:10px;">
-    <thead>
-    <tr style="background:#2c3e50; color:white;">
-    <th style="padding:10px;">Experiment</th>
-    <th style="padding:10px;">Type</th>
-    <th style="padding:10px;">Instrument</th>
-    <th style="padding:10px;">Delay Probability</th>
-    </tr>
-    </thead>
-    <tbody>
-    {rows}
-    </tbody>
+    <table width="100%" cellpadding="0" cellspacing="0" 
+        style="border-collapse:collapse; margin-top:10px; font-size:14px;">
+        <tr style="background:#2c3e50; color:white;">
+            <th style="padding:10px;">Experiment</th>
+            <th style="padding:10px;">Type</th>
+            <th style="padding:10px;">Instrument</th>
+            <th style="padding:10px;">Priority</th>
+            <th style="padding:10px;">Overrun Ratio</th>
+            <th style="padding:10px;">Delay Probability</th>
+        </tr>
+        {rows}
     </table>
 
     <div style="text-align:center; margin-top:35px;">
@@ -456,6 +437,21 @@ def send_email(html_content, insights):
 
     sg = sendgrid.SendGridAPIClient(api_key=SENDGRID_API_KEY)
 
+    # Download logo locally
+    logo_key = f"{GOLD_LAYER}/{RESOURCES}/{LOGO_NAME}.png"
+    local_logo = f"{TMP_DIR}/{LOGO_NAME}.png"
+    s3.download_file(BUCKET_NAME, logo_key, local_logo)
+
+    with open(local_logo, "rb") as f:
+        encoded = base64.b64encode(f.read()).decode()
+
+    attachment = Attachment()
+    attachment.file_content = FileContent(encoded)
+    attachment.file_type = FileType("image/png")
+    attachment.file_name = FileName(f"{LOGO_NAME}.png")
+    attachment.disposition = Disposition("inline")
+    attachment.content_id = ContentId(f"{LOGO_NAME}")
+
     subject = f"🧪 {insights['severity']} — {insights['risk_pct']}% Workflows At Risk"
 
     message = Mail(
@@ -464,6 +460,8 @@ def send_email(html_content, insights):
         subject=subject,
         html_content=html_content
     )
+
+    message.attachment = attachment
 
     sg.send(message)
 
