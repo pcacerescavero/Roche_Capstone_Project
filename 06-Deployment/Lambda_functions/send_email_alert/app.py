@@ -143,18 +143,26 @@ def build_html_email(top_df, insights, report_date):
             <td style="padding:10px;">{r['experiment_type']}</td>
             <td style="padding:10px;">{r['priority_level']}</td>
             <td style="padding:10px; font-weight:bold;">
-                {round(r['experiment_at_risk_score'], 2)}
+                {round(r['operational_risk_score'], 2)}
             </td>
         </tr>
         """
 
+    # Human-centered summary narrative
     summary_text = f"""
-    As of {report_date}, {insights['at_risk']} out of
-    {insights['total_experiments']} experiments
-    ({insights['risk_pct']}%) exceed the model threshold
-    and are classified as at risk of workflow delay.
-    The average predicted probability of delay across all
-    experiments is {insights['avg_probability']}.
+    Today’s analysis shows that <strong>{insights['at_risk']}</strong> out of 
+    <strong>{insights['total_experiments']}</strong> active experiments 
+    are likely to experience workflow delays.
+
+    This represents approximately <strong>{insights['risk_pct']}%</strong> 
+    of ongoing lab activity.
+
+    The model indicates that the primary contributing factor is 
+    <strong>{insights['dominant_driver']}</strong>.
+
+    While the overall average probability of delay across the lab 
+    is {insights['avg_probability']}, attention should be focused 
+    on high-priority experiments where delays may have downstream impact.
     """
 
     return f"""
@@ -162,31 +170,72 @@ def build_html_email(top_df, insights, report_date):
     <body style="margin:0; padding:0; font-family:Arial, Helvetica, sans-serif; background:#f4f6f9;">
         <div style="max-width:900px; margin:auto; background:white; padding:30px;">
 
-            <h2 style="color:#2c3e50;">🧪 Lab Experiment Risk Intelligence Report</h2>
-            <p style="color:#6c757d;">Generated on {report_date}</p>
+            <h2 style="color:#2c3e50;">🧪 Lab Experiment Delay Risk Briefing</h2>
+            <p style="color:#6c757d;">Report generated on {report_date}</p>
 
-            <div style="background:#f8f9fa; padding:20px; border-radius:8px;">
-                <h3>Executive Summary</h3>
+            <!-- Executive Summary -->
+            <div style="background:#f8f9fa; padding:22px; border-radius:8px;">
+                <h3 style="margin-top:0;">Executive Summary</h3>
 
-                <p>{summary_text}</p>
+                <p style="line-height:1.6;">
+                    {summary_text}
+                </p>
 
-                <span style="
-                    background:{insights['severity_color']};
-                    color:white;
-                    padding:8px 14px;
-                    border-radius:20px;
-                    font-weight:bold;
-                    font-size:13px;">
-                    {insights['severity']}
-                </span>
+                <div style="margin-top:15px;">
+                    <span style="
+                        background:{insights['severity_color']};
+                        color:white;
+                        padding:8px 14px;
+                        border-radius:20px;
+                        font-weight:bold;
+                        font-size:13px;">
+                        {insights['severity']}
+                    </span>
+                </div>
 
                 <ul style="margin-top:15px;">
-                    <li><strong>Main Risk Driver:</strong> {insights['dominant_driver']}</li>
-                    <li><strong>Priority Breakdown (At-Risk):</strong> {insights['priority_summary']}</li>
+                    <li><strong>Priority impact (at-risk):</strong> {insights['priority_summary']}</li>
                 </ul>
             </div>
 
-            <h3 style="margin-top:30px;">🚨 Top At-Risk Experiments</h3>
+            <!-- Recommended Actions -->
+            <div style="margin-top:25px; padding:22px; background:#eef2f7; border-radius:8px;">
+                <h3 style="margin-top:0;">📌 Recommended Operational Actions</h3>
+
+                <p style="line-height:1.6;">
+                    Based on the current risk patterns, the following actions are recommended 
+                    to reduce workflow delays and protect high-priority experiments:
+                </p>
+
+                <ul style="line-height:1.8;">
+                    <li>
+                        <strong>Re-sequence high-risk experiments earlier in the day:</strong>
+                        Address experiments with elevated delay probability during lower congestion periods
+                        to reduce compounding bottlenecks.
+                    </li>
+
+                    <li>
+                        <strong>Validate instrument readiness for critical workloads:</strong>
+                        Ensure calibration, warmup stability, and error logs are cleared before
+                        initiating high-priority runs.
+                    </li>
+
+                    <li>
+                        <strong>Actively manage queue congestion:</strong>
+                        Monitor lab occupancy and redistribute scheduling load across available instruments
+                        where feasible.
+                    </li>
+
+                    <li>
+                        <strong>Review repeated delay drivers:</strong>
+                        Investigate recurring workflow overrun patterns or instrument-related events
+                        contributing to systemic delays.
+                    </li>
+                </ul>
+            </div>
+
+            <!-- Top At-Risk Experiments -->
+            <h3 style="margin-top:30px;">🚨 Experiments Requiring Immediate Attention</h3>
 
             <table style="border-collapse:collapse; width:100%; margin-top:10px;">
                 <thead>
@@ -194,7 +243,7 @@ def build_html_email(top_df, insights, report_date):
                         <th style="padding:10px;">Experiment</th>
                         <th style="padding:10px;">Type</th>
                         <th style="padding:10px;">Priority</th>
-                        <th style="padding:10px;">Risk Probability</th>
+                        <th style="padding:10px;">Predicted Delay Probability</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -202,16 +251,7 @@ def build_html_email(top_df, insights, report_date):
                 </tbody>
             </table>
 
-            <div style="margin-top:30px; padding:20px; background:#eef2f7; border-radius:8px;">
-                <strong>📌 Recommended Actions</strong>
-                <ul>
-                    <li>Prioritize high-risk workflows earlier in operational windows</li>
-                    <li>Pre-validate instrument readiness for critical workloads</li>
-                    <li>Mitigate queue congestion during peak occupancy</li>
-                    <li>Investigate recurring delay patterns in high-priority categories</li>
-                </ul>
-            </div>
-
+            <!-- Dashboard CTA -->
             <div style="text-align:center; margin-top:35px;">
                 <a href="{DASHBOARD_URL}"
                    style="
@@ -221,25 +261,25 @@ def build_html_email(top_df, insights, report_date):
                         text-decoration:none;
                         border-radius:6px;
                         font-weight:bold;">
-                    🔎 View Full Risk Dashboard
+                    🔎 Explore Full Risk Dashboard
                 </a>
             </div>
 
             <p style="margin-top:40px; font-size:12px; color:#6c757d;">
-                Experiment Risk Score represents the ML model predicted probability
-                of delay. Experiment At Risk reflects classification based on the
+                Note: <em>Experiment Risk Score</em> represents the model-estimated probability 
+                of delay. <em>Experiment At Risk</em> reflects classification based on the 
                 deployed operational threshold.
             </p>
 
             <p style="font-size:12px; color:#6c757d;">
-                Generated automatically by the Lab Experiment Event-Driven MLOps Platform.
+                This briefing was generated automatically by the Lab Experiment 
+                Event-Driven MLOps Intelligence Platform.
             </p>
 
         </div>
     </body>
     </html>
     """
-
 
 # --------------------------------------------------
 # Eemail Sender
