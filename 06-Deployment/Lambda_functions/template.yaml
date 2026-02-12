@@ -66,6 +66,10 @@ Parameters:
     Type: String
   BedrockFallbackModel: 
     Type: String
+  ResourcesFolder: 
+    Type: String 
+  CompanyLogoFilename: 
+    Type: String
 
 # ------------------------------------------------------------
 # Resources
@@ -184,6 +188,8 @@ Resources:
           AWS_S3_DASHBOARD_ENDPOINT: !Ref DashboardUrl
           AWS_BEDROCK_PRIMARY_MODEL: !Ref BedrockPrimaryModel 
           AWS_BEDROCK_FALLBACK_MODEL: !Ref BedrockFallbackModel
+          AWS_S3_RESOURCES_FOLDER: !Ref ResourcesFolder
+          AWS_S3_COMPANY_LOGO_FILENAME: !Ref CompanyLogoFilename
 
   # ----------------------------------------------------------
   # 4️. Dashboard Data Sync

@@ -143,6 +143,8 @@ jobs:
               GoldVariableImportanceFolder=${{ secrets.AWS_S3_GOLD_LAYER_VARIABLE_IMPORTANCE }} \
               GoldDashboardFolder=${{ secrets.AWS_S3_GOLD_LAYER_DASHBOARD_DATA }} \
               ArchiveLayerPrefix=${{ secrets.AWS_S3_ARCHIVE_LAYER }} \
+              ResourcesFolder=${{ secrets.AWS_S3_RESOURCES_FOLDER }} \ 
+              CompanyLogoFilename=${{ secrets.AWS_S3_COMPANY_LOGO_FILENAME }} \
               BedrockPrimaryModel=${{ secrets.AWS_BEDROCK_PRIMARY_MODEL }} \
               BedrockFallbackModel=${{ secrets.AWS_BEDROCK_FALLBACK_MODEL }} \
               DashboardUrl=${{ secrets.AWS_S3_DASHBOARD_ENDPOINT }} \

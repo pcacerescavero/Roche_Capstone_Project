@@ -23,6 +23,8 @@ DASHBOARD_URL = os.environ["AWS_S3_DASHBOARD_ENDPOINT"]
 
 PRIMARY_MODEL = os.environ["AWS_BEDROCK_PRIMARY_MODEL"]
 FALLBACK_MODEL = os.environ["AWS_BEDROCK_FALLBACK_MODEL"]
+RESOURCES = os.environ["AWS_S3_RESOURCES_FOLDER"]
+LOGO_NAME = os.environ["AWS_S3_COMPANY_LOGO_FILENAME"]
 
 TMP_DIR = "/tmp"
 
@@ -277,33 +279,47 @@ def fallback_output(metrics):
         }
     }
 
+#--------------------------------------------------
+# Logo Handling
+#--------------------------------------------------
+
+import base64
+
+def load_logo_base64():
+    logo_key = f"{GOLD_LAYER}/{RESOURCES}/{LOGO_NAME}.png"
+    local_logo = f"{TMP_DIR}/{LOGO_NAME}.png"
+
+    s3.download_file(BUCKET_NAME, logo_key, local_logo)
+
+    with open(local_logo, "rb") as image_file:
+        encoded_string = base64.b64encode(image_file.read()).decode("utf-8")
+
+    return f"data:image/png;base64,{encoded_string}"
+
 # --------------------------------------------------
 # Email Builder
 # --------------------------------------------------
 
 def build_html_email(top_df, insights, llm_output, report_date):
 
+    logo_base64 = load_logo_base64()
+
     rows = ""
-
     for r in top_df.iter_rows(named=True):
-
         experiment_id = r["experiment_id"]
 
         rows += f"""
         <tr>
             <td style="padding:10px; text-align:center;">
                 <a href="{DASHBOARD_URL}?experiment_id={experiment_id}"
-                style="color:#005eb8; text-decoration:none; font-weight:bold;">
-                    {experiment_id}
+                   target="_blank"
+                   style="color:#005eb8; text-decoration:none; font-weight:bold;">
+                   {experiment_id}
                 </a>
             </td>
             <td style="padding:10px; text-align:center;">{r['experiment_type']}</td>
             <td style="padding:10px; text-align:center;">{r['instrument_type']}</td>
-            <td style="padding:10px; text-align:center;">{r['priority_level']}</td>
-            <td style="padding:10px; text-align:center;">{round(r['workflow_overrun_ratio'], 2)}</td>
-            <td style="padding:10px; text-align:center; font-weight:bold;">
-                {round(r['experiment_at_risk_score'], 2)}
-            </td>
+            <td style="padding:10px; text-align:center;">{round(r['experiment_at_risk_score'], 2)}</td>
         </tr>
         """
 
@@ -316,12 +332,22 @@ def build_html_email(top_df, insights, llm_output, report_date):
     return f"""
     <html>
     <body style="font-family:Arial; background:#f4f6f9; padding:30px;">
+
     <div style="max-width:950px; margin:auto; background:white; padding:30px;">
 
-    <h2 style="color:#003366;">🧪 Roche Lab Experiment Delay Risk Briefing</h2>
-    <p style="color:#6c757d;">Report generated on {report_date}</p>
+    <!-- Logo -->
+    <div style="text-align:left;">
+        <img src="{logo_base64}" style="height:45px; margin-bottom:20px;">
+    </div>
 
-    <div style="background:#f8f9fa; padding:22px; border-radius:8px;">
+    <h2 style="color:#003366;">Lab Experiment Delay Risk Briefing</h2>
+
+    <p style="color:#6c757d;">
+    Report generated on {report_date.strftime("%d-%m-%Y")}
+    </p>
+
+    <!-- Executive Summary -->
+    <div style="background:#f2f4f7; padding:22px; border-radius:8px; margin-bottom:25px;">
         <h3>Executive Summary</h3>
         <p>{llm_output['executive_summary']}</p>
 
@@ -331,46 +357,65 @@ def build_html_email(top_df, insights, llm_output, report_date):
         <h3>Primary Risk Drivers</h3>
         <p>{llm_output['driver_analysis']}</p>
 
-        <div style="margin-top:15px;">
-            <span style="background:{insights['severity_color']}; color:black; padding:8px 14px; border-radius:20px;">
+        <div style="margin-top:18px;">
+            <div style="
+                display:inline-block;
+                padding:10px 16px;
+                border:2px solid {insights['severity_color']};
+                color:{insights['severity_color']};
+                font-weight:bold;
+                border-radius:6px;
+                background:#ffffff;">
                 {insights['severity']} — {insights['stability_label']}
-            </span>
+            </div>
         </div>
 
-        <div style="margin-top:15px;">
+        <div style="margin-top:20px;">
             <strong>Priority Impact (At Risk):</strong>
             {insights['priority_html']}
         </div>
     </div>
 
-    <h3 style="margin-top:30px;">📌 Immediate Actions (24–48 Hours)</h3>
-    <ul>{immediate}</ul>
+    <!-- Immediate Actions -->
+    <div style="background:#f8f9fb; padding:20px; border-radius:8px; margin-bottom:20px;">
+        <h3>🚨 Immediate Actions (24–48 Hours)</h3>
+        <ul>{immediate}</ul>
+    </div>
 
-    <h3>⚙ Operational Adjustments</h3>
-    <ul>{operational}</ul>
+    <!-- Operational Adjustments -->
+    <div style="background:#f8f9fb; padding:20px; border-radius:8px; margin-bottom:20px;">
+        <h3>⚙ Operational Adjustments</h3>
+        <ul>{operational}</ul>
+    </div>
 
-    <h3>📈 Strategic Considerations</h3>
-    <ul>{strategic}</ul>
+    <!-- Strategic Considerations -->
+    <div style="background:#f8f9fb; padding:20px; border-radius:8px; margin-bottom:30px;">
+        <h3>📈 Strategic Considerations</h3>
+        <ul>{strategic}</ul>
+    </div>
 
-    <h3 style="margin-top:35px;">🚨 Experiments Requiring Immediate Attention</h3>
+    <h3>
+    Experiments Requiring Immediate Attention – Top {top_df.height} Critical Experiments
+    </h3>
 
-    <table style="width:100%; border-collapse:collapse; table-layout:fixed; font-size:14px;">
+    <table style="width:100%; border-collapse:collapse; font-size:14px; margin-top:10px;">
     <thead>
-    <tr style="background:#343a40; color:white;">
-    <th>Experiment</th>
-    <th>Type</th>
-    <th>Instrument</th>
-    <th>Priority</th>
-    <th>Overrun Ratio</th>
-    <th>Delay Probability</th>
+    <tr style="background:#2c3e50; color:white;">
+    <th style="padding:10px;">Experiment</th>
+    <th style="padding:10px;">Type</th>
+    <th style="padding:10px;">Instrument</th>
+    <th style="padding:10px;">Delay Probability</th>
     </tr>
     </thead>
-    <tbody>{rows}</tbody>
+    <tbody>
+    {rows}
+    </tbody>
     </table>
 
     <div style="text-align:center; margin-top:35px;">
     <a href="{DASHBOARD_URL}"
-    style="background:#005eb8; color:white; padding:12px 24px; text-decoration:none; border-radius:6px;">
+    style="background:#005eb8; color:white; padding:12px 24px;
+            text-decoration:none; border-radius:6px; font-weight:bold;">
     🔎 Access Full Risk Dashboard
     </a>
     </div>
@@ -378,12 +423,12 @@ def build_html_email(top_df, insights, llm_output, report_date):
     <hr style="margin-top:40px;">
 
     <p style="font-size:12px; color:#6c757d;">
-    Delay Probability represents the probability of delay calculated by the ML model.<br>
-    Experimetn At Risk reflects the classification threshold applied to the Delay Probability.
+    Experiment at Risk Score represents Machine Learning probability of delay. 
+    Experiment at Risk reflects classification threshold.
     </p>
 
     <p style="font-size:12px; color:#6c757d;">
-    Generated automatically by the Roche Lab Event-Driven MLOps Intelligence Platform Powered by Amazon Web Services (AWS).
+    Generated automatically by the Roche Lab Event-Driven MLOps Intelligence Platform Powered by Amazon Web Services.
     </p>
 
     </div>
@@ -421,6 +466,13 @@ def lambda_handler(event, context):
     df = pl.read_parquet(local_path)
 
     top_risks = extract_top_risks(df)
+    top_risks = (
+    df.filter(
+        (pl.col("experiment_at_risk") == 1) &
+        (pl.col("priority_level") == "Critical")
+    )
+    .sort("experiment_at_risk_score", descending=True)
+    .head(10))   
 
     if top_risks.height == 0:
         return {"status": "no_risk_detected"}
@@ -436,7 +488,7 @@ def lambda_handler(event, context):
         top_risks,
         insights,
         llm_output,
-        report_date.strftime("%Y-%m-%d")
+        report_date.strftime("%d-%m-%Y")
     )
 
     send_email(html, insights)
