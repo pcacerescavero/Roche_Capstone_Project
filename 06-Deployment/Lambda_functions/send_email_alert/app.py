@@ -475,11 +475,21 @@ def lambda_handler(event, context):
     local_path = download_parquet(s3_key)
     df = pl.read_parquet(local_path)
 
-    top_risks = extract_top_risks(df)
-    top_risks = (
-        df.filter(pl.col("priority_level") == "Critical")
-        .sort("experiment_at_risk_score", descending=True)
-        .head(10))
+    critical_risks = df.filter(
+        (pl.col("priority_level") == "Critical")).sort("experiment_at_risk_score", descending=True)
+
+    if critical_risks.height >= 10:
+        top_risks = critical_risks.head(10)
+    else:
+        remaining_slots = 10 - critical_risks.height
+
+        high_risks = df.filter(
+            (pl.col("priority_level") == "High")
+        ).sort("experiment_at_risk_score", descending=True)
+
+        top_risks = pl.concat([
+            critical_risks,
+            high_risks.head(remaining_slots)])
 
     if top_risks.height == 0:
         return {"status": "no_risk_detected"}
