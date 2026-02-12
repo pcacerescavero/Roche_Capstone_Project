@@ -477,12 +477,9 @@ def lambda_handler(event, context):
 
     top_risks = extract_top_risks(df)
     top_risks = (
-    df.filter(
-        (pl.col("experiment_at_risk") == 1) &
-        (pl.col("priority_level") == "Critical")
-    )
-    .sort("experiment_at_risk_score", descending=True)
-    .head(10))   
+        df.filter(pl.col("priority_level") == "Critical")
+        .sort("experiment_at_risk_score", descending=True)
+        .head(10))
 
     if top_risks.height == 0:
         return {"status": "no_risk_detected"}
