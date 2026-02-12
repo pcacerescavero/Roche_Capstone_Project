@@ -62,6 +62,10 @@ Parameters:
     NoEcho: true
   DashboardUrl:
     Type: String
+  BedrockPrimaryModel: 
+    Type: String
+  BedrockFallbackModel: 
+    Type: String
 
 # ------------------------------------------------------------
 # Resources
@@ -178,6 +182,8 @@ Resources:
           AWS_EMAIL_FROM: !Ref EmailFrom
           AWS_EMAIL_TO: !Ref EmailTo
           AWS_S3_DASHBOARD_ENDPOINT: !Ref DashboardUrl
+          AWS_BEDROCK_PRIMARY_MODEL: !Ref BedrockPrimaryModel 
+          AWS_BEDROCK_FALLBACK_MODEL: !Ref BedrockFallbackModel
 
   # ----------------------------------------------------------
   # 4️. Dashboard Data Sync

@@ -4,6 +4,7 @@ pandas
 
 # Machine Learning
 scikit-learn
+lightgbm
 
 # Model Deployment and Tracking
 flask

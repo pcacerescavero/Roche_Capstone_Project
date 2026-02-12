@@ -40,7 +40,7 @@ DASHBOARD_FOLDER = os.environ["AWS_S3_GOLD_LAYER_DASHBOARD_DATA"]
 PREFIX = f"{GOLD_LAYER}/{DASHBOARD_FOLDER}/"
 
 # --------------------------------------------------
-# Load Dataset (Explicit File)
+# Load Dataset
 # --------------------------------------------------
 @st.cache_data(ttl=300)
 def load_dataset():
@@ -73,6 +73,18 @@ df_pd["Operational Risk Score"] = pd.to_numeric(
 df_pd["Experiment At Risk"] = pd.to_numeric(
     df_pd["Experiment At Risk"], errors="coerce"
 )
+
+# -----------------------------------------------
+# Read Query Parameters (Hyperlinking / Deep Linking)
+# -----------------------------------------------
+
+query_params = st.query_params  # Only works in Streamlit >= 1.30
+
+selected_from_url = query_params.get("experiment_id", None)
+
+if selected_from_url:
+    if selected_from_url in df_pd["Experiment Id"].values:
+        st.session_state["deep_link_experiment"] = selected_from_url
 
 # --------------------------------------------------
 # Sidebar Filters (Form-Based)
@@ -280,9 +292,17 @@ st.subheader("🔬 Experiment Drill-Down")
 
 if len(filtered) > 0:
 
+    default_index = 0
+
+    if "deep_link_experiment" in st.session_state:
+        exp_list = sorted(filtered["Experiment Id"].unique())
+        if st.session_state["deep_link_experiment"] in exp_list:
+            default_index = exp_list.index(st.session_state["deep_link_experiment"])
+
     selected_id = st.selectbox(
         "Select Experiment",
-        sorted(filtered["Experiment Id"].unique())
+        sorted(filtered["Experiment Id"].unique()),
+        index=default_index
     )
 
     selected_exp = filtered[

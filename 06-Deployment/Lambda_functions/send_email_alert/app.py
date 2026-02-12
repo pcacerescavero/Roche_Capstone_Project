@@ -21,8 +21,8 @@ EMAIL_TO = os.environ["AWS_EMAIL_TO"].split(",")
 
 DASHBOARD_URL = os.environ["AWS_S3_DASHBOARD_ENDPOINT"]
 
-PRIMARY_MODEL = "anthropic.claude-sonnet-4-5"
-FALLBACK_MODEL = "anthropic.claude-haiku-4-5"
+PRIMARY_MODEL = os.environ["AWS_BEDROCK_PRIMARY_MODEL"]
+FALLBACK_MODEL = os.environ["AWS_BEDROCK_FALLBACK_MODEL"]
 
 TMP_DIR = "/tmp"
 
@@ -286,14 +286,24 @@ def build_html_email(top_df, insights, llm_output, report_date):
     rows = ""
 
     for r in top_df.iter_rows(named=True):
+
+        experiment_id = r["experiment_id"]
+
         rows += f"""
         <tr>
-            <td style="padding:10px; text-align:center;">{r['experiment_id']}</td>
+            <td style="padding:10px; text-align:center;">
+                <a href="{DASHBOARD_URL}?experiment_id={experiment_id}"
+                style="color:#005eb8; text-decoration:none; font-weight:bold;">
+                    {experiment_id}
+                </a>
+            </td>
             <td style="padding:10px; text-align:center;">{r['experiment_type']}</td>
             <td style="padding:10px; text-align:center;">{r['instrument_type']}</td>
             <td style="padding:10px; text-align:center;">{r['priority_level']}</td>
             <td style="padding:10px; text-align:center;">{round(r['workflow_overrun_ratio'], 2)}</td>
-            <td style="padding:10px; text-align:center; font-weight:bold;">{round(r['experiment_at_risk_score'], 2)}</td>
+            <td style="padding:10px; text-align:center; font-weight:bold;">
+                {round(r['experiment_at_risk_score'], 2)}
+            </td>
         </tr>
         """
 
