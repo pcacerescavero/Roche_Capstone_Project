@@ -217,7 +217,7 @@ def call_model(model_id, prompt):
         modelId=model_id,
         inferenceConfig={
             "maxTokens": 1200,
-            "temperature": 0.25,
+            "temperature": 0.45,
             "topP": 0.9
         },
         messages=[
