@@ -81,16 +81,26 @@ def generate_insights(df):
     # Priority breakdown (at-risk only)
     priority_breakdown = (
         df.filter(pl.col("experiment_at_risk") == 1)
-          .group_by("priority_level")
-          .count()
-          .sort("count", descending=True)
+        .group_by("priority_level")
+        .agg(pl.count().alias("count"))
     )
 
-    priority_summary = []
-    for row in priority_breakdown.iter_rows(named=True):
-        priority_summary.append(
-            f"{row['priority_level']} ({row['count']})"
-        )
+    # Convert to dictionary for ordering
+    priority_dict = {
+        row["priority_level"]: row["count"]
+        for row in priority_breakdown.iter_rows(named=True)
+    }
+
+    priority_order = ["Critical", "High", "Medium", "Low"]
+
+    priority_bullets = []
+    for level in priority_order:
+        if level in priority_dict:
+            priority_bullets.append(
+                f"<li><strong>{level}</strong>: {priority_dict[level]} experiments</li>"
+            )
+
+    priority_html = "<ul>" + "".join(priority_bullets) + "</ul>"
 
     # Determine dominant driver
     error_mean = df["error_rate"].mean()
@@ -125,9 +135,8 @@ def generate_insights(df):
         "dominant_driver": dominant_driver,
         "severity": severity,
         "severity_color": severity_color,
-        "priority_summary": ", ".join(priority_summary)
+        "priority_summary": priority_html
     }
-
 
 # --------------------------------------------------
 # Email Content Builder
@@ -139,16 +148,19 @@ def build_html_email(top_df, insights, report_date):
     for r in top_df.iter_rows(named=True):
         rows += f"""
         <tr>
-            <td style="padding:10px;">{r['experiment_id']}</td>
-            <td style="padding:10px;">{r['experiment_type']}</td>
-            <td style="padding:10px;">{r['priority_level']}</td>
-            <td style="padding:10px; font-weight:bold;">
+            <td style="padding:10px; text-align:center;">{r['experiment_id']}</td>
+            <td style="padding:10px; text-align:center;">{r['experiment_type']}</td>
+            <td style="padding:10px; text-align:center;">{r['instrument_type']}</td>
+            <td style="padding:10px; text-align:center;">{r['priority_level']}</td>
+            <td style="padding:10px; text-align:center;">
+                {round(r['workflow_overrun_ratio'], 2)}
+            </td>
+            <td style="padding:10px; text-align:center; font-weight:bold;">
                 {round(r['operational_risk_score'], 2)}
             </td>
         </tr>
         """
 
-    # Human-centered summary narrative
     summary_text = f"""
     Today’s analysis shows that <strong>{insights['at_risk']}</strong> out of 
     <strong>{insights['total_experiments']}</strong> active experiments 
@@ -157,21 +169,23 @@ def build_html_email(top_df, insights, report_date):
     This represents approximately <strong>{insights['risk_pct']}%</strong> 
     of ongoing lab activity.
 
-    The model indicates that the primary contributing factor is 
+    The primary contributing factor appears to be 
     <strong>{insights['dominant_driver']}</strong>.
-
-    While the overall average probability of delay across the lab 
-    is {insights['avg_probability']}, attention should be focused 
-    on high-priority experiments where delays may have downstream impact.
     """
 
     return f"""
     <html>
     <body style="margin:0; padding:0; font-family:Arial, Helvetica, sans-serif; background:#f4f6f9;">
-        <div style="max-width:900px; margin:auto; background:white; padding:30px;">
 
-            <h2 style="color:#2c3e50;">🧪 Lab Experiment Delay Risk Briefing</h2>
-            <p style="color:#6c757d;">Report generated on {report_date}</p>
+        <div style="max-width:950px; margin:auto; background:white; padding:30px;">
+
+            <h2 style="color:#003366; margin-top:0;">
+                🧪 Roche Lab Experiment Delay Risk Briefing
+            </h2>
+
+            <p style="color:#6c757d;">
+                Report generated on {report_date}
+            </p>
 
             <!-- Executive Summary -->
             <div style="background:#f8f9fa; padding:22px; border-radius:8px;">
@@ -193,9 +207,10 @@ def build_html_email(top_df, insights, report_date):
                     </span>
                 </div>
 
-                <ul style="margin-top:15px;">
-                    <li><strong>Priority impact (at-risk):</strong> {insights['priority_summary']}</li>
-                </ul>
+                <div style="margin-top:15px;">
+                    <strong>Priority Impact (At-Risk):</strong>
+                    {insights['priority_html']}
+                </div>
             </div>
 
             <!-- Recommended Actions -->
@@ -203,47 +218,42 @@ def build_html_email(top_df, insights, report_date):
                 <h3 style="margin-top:0;">📌 Recommended Operational Actions</h3>
 
                 <p style="line-height:1.6;">
-                    Based on the current risk patterns, the following actions are recommended 
-                    to reduce workflow delays and protect high-priority experiments:
+                    Based on current operational patterns, the following actions
+                    are recommended to mitigate delay propagation:
                 </p>
 
                 <ul style="line-height:1.8;">
                     <li>
                         <strong>Re-sequence high-risk experiments earlier in the day:</strong>
-                        Address experiments with elevated delay probability during lower congestion periods
-                        to reduce compounding bottlenecks.
+                        Reduce compounding bottlenecks during peak congestion.
                     </li>
-
                     <li>
                         <strong>Validate instrument readiness for critical workloads:</strong>
-                        Ensure calibration, warmup stability, and error logs are cleared before
-                        initiating high-priority runs.
+                        Confirm calibration stability and absence of recent error events.
                     </li>
-
                     <li>
                         <strong>Actively manage queue congestion:</strong>
-                        Monitor lab occupancy and redistribute scheduling load across available instruments
-                        where feasible.
+                        Redistribute scheduling load where instrument capacity allows.
                     </li>
-
                     <li>
-                        <strong>Review repeated delay drivers:</strong>
-                        Investigate recurring workflow overrun patterns or instrument-related events
-                        contributing to systemic delays.
+                        <strong>Review repeated workflow overruns:</strong>
+                        Investigate experiments with elevated overrun ratios.
                     </li>
                 </ul>
             </div>
 
-            <!-- Top At-Risk Experiments -->
+            <!-- Top At-Risk Table -->
             <h3 style="margin-top:30px;">🚨 Experiments Requiring Immediate Attention</h3>
 
             <table style="border-collapse:collapse; width:100%; margin-top:10px;">
                 <thead>
-                    <tr style="background:#343a40; color:white;">
+                    <tr style="background:#343a40; color:white; text-align:center;">
                         <th style="padding:10px;">Experiment</th>
                         <th style="padding:10px;">Type</th>
+                        <th style="padding:10px;">Instrument</th>
                         <th style="padding:10px;">Priority</th>
-                        <th style="padding:10px;">Predicted Delay Probability</th>
+                        <th style="padding:10px;">Overrun Ratio</th>
+                        <th style="padding:10px;">Delay Probability</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -251,29 +261,28 @@ def build_html_email(top_df, insights, report_date):
                 </tbody>
             </table>
 
-            <!-- Dashboard CTA -->
+            <!-- CTA -->
             <div style="text-align:center; margin-top:35px;">
                 <a href="{DASHBOARD_URL}"
                    style="
-                        background:#007bff;
+                        background:#005eb8;
                         color:white;
-                        padding:12px 22px;
+                        padding:12px 24px;
                         text-decoration:none;
                         border-radius:6px;
                         font-weight:bold;">
-                    🔎 Explore Full Risk Dashboard
+                    🔎 Access Full Experiment Risk Dashboard
                 </a>
             </div>
 
             <p style="margin-top:40px; font-size:12px; color:#6c757d;">
-                Note: <em>Experiment Risk Score</em> represents the model-estimated probability 
-                of delay. <em>Experiment At Risk</em> reflects classification based on the 
-                deployed operational threshold.
+                Experiment at Risk Score represents the model-estimated probability 
+                of workflow delay. Experiment at Risk reflects classification 
+                based on the deployed operational threshold.
             </p>
 
             <p style="font-size:12px; color:#6c757d;">
-                This briefing was generated automatically by the Lab Experiment 
-                Event-Driven MLOps Intelligence Platform.
+                Generated automatically by the Roche Lab Event-Driven MLOps Intelligence Platform.
             </p>
 
         </div>
