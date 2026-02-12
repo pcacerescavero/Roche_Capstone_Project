@@ -8,7 +8,7 @@ import sendgrid
 from sendgrid.helpers.mail import Mail
 
 # --------------------------------------------------
-# Environment Variables and AWS Client Initialization
+# Environment Variables & AWS Clients
 # --------------------------------------------------
 
 BUCKET_NAME = os.environ["AWS_S3_BUCKET_NAME"]
@@ -28,6 +28,7 @@ TMP_DIR = "/tmp"
 
 s3 = boto3.client("s3")
 bedrock = boto3.client("bedrock-runtime")
+
 
 # --------------------------------------------------
 # S3 File Handling
@@ -58,6 +59,7 @@ def download_parquet(key):
     s3.download_file(BUCKET_NAME, key, local_path)
     return local_path
 
+
 # --------------------------------------------------
 # Risk Extraction
 # --------------------------------------------------
@@ -69,8 +71,9 @@ def extract_top_risks(df, top_n=15):
           .head(top_n)
     )
 
+
 # --------------------------------------------------
-# Insights Generation
+# Insight Generation
 # --------------------------------------------------
 
 def generate_insights(df):
@@ -92,6 +95,18 @@ def generate_insights(df):
         for row in priority_breakdown.iter_rows(named=True)
     }
 
+    # Ordered priority bullets
+    priority_order = ["Critical", "High", "Medium", "Low"]
+
+    priority_bullets = []
+    for level in priority_order:
+        if level in priority_dict:
+            priority_bullets.append(
+                f"<li><strong>{level}</strong>: {priority_dict[level]} experiments</li>"
+            )
+
+    priority_html = "<ul style='margin-top:8px;'>" + "".join(priority_bullets) + "</ul>"
+
     error_mean = float(df["error_rate"].mean())
     queue_pressure = float(df["queue_high_load_fraction"].mean())
     delay_ratio = float(df["workflow_overrun_ratio"].mean())
@@ -111,7 +126,7 @@ def generate_insights(df):
         "at_risk": at_risk,
         "avg_probability": avg_probability,
         "risk_pct": risk_pct,
-        "priority_dict": priority_dict,
+        "priority_html": priority_html,
         "error_rate_mean": round(error_mean, 3),
         "queue_pressure_mean": round(queue_pressure, 3),
         "workflow_overrun_ratio_mean": round(delay_ratio, 3),
@@ -119,53 +134,69 @@ def generate_insights(df):
         "severity_color": severity_color
     }
 
+
 # --------------------------------------------------
-# LLM Prompt Builder
+# LLM PromPT Builder
 # --------------------------------------------------
 
 def build_llm_prompt(metrics):
 
     return f"""
-            You are an operational risk intelligence assistant for a pharmaceutical laboratory.
+    You are a senior operational risk intelligence analyst supporting a pharmaceutical laboratory.
 
-            Based on the structured metrics below, generate:
+    Using the structured metrics below, produce a detailed but concise executive briefing.
 
-            1. executive_summary (3–5 sentences, clear and practical)
-            2. risk_interpretation (2–3 sentences)
-            3. recommendations (array of 3–5 actionable recommendations)
+    Generate:
 
-            IMPORTANT:
-            - Do NOT exaggerate.
-            - Do NOT invent data.
-            - Use only provided metrics.
-            - Return ONLY valid JSON.
-            - No markdown.
+    1. executive_summary:
+    - 5–8 professional sentences.
+    - Explain what the numbers mean in operational terms.
+    - Provide context for scientists and lab managers.
 
-            Metrics:
-            {json.dumps(metrics, indent=2)}
+    2. risk_interpretation:
+    - 3–5 sentences.
+    - Explain what may be driving the elevated delay probability.
+    - Connect operational drivers (queue pressure, errors, overruns).
 
-            Return JSON format:
+    3. recommendations:
+    - 4–6 detailed, actionable recommendations.
+    - Each recommendation should be 2–3 full sentences.
+    - Practical, operational, and specific.
 
-            {{
-            "executive_summary": "...",
-            "risk_interpretation": "...",
-            "recommendations": [
-                "...",
-                "..."
-            ]
-            }}
-            """
+    IMPORTANT:
+    - Do NOT exaggerate.
+    - Do NOT invent data.
+    - Base reasoning only on provided metrics.
+    - Maintain professional tone suitable for pharmaceutical stakeholders.
+    - Return ONLY valid JSON.
+    - No markdown.
+
+    Metrics:
+    {json.dumps(metrics, indent=2)}
+
+    Return JSON format:
+
+    {{
+    "executive_summary": "...",
+    "risk_interpretation": "...",
+    "recommendations": [
+        "...",
+        "...",
+        "..."
+    ]
+    }}
+    """
 
 # --------------------------------------------------
-# Bedrock LLM Integration with Fallback
+# Berdrock LLM Caller
 # --------------------------------------------------
 
-def call_bedrock_model(model_id, prompt):
+def call_model(model_id, prompt):
 
     response = bedrock.converse(
         modelId=model_id,
         inferenceConfig={
-            "maxTokens": 800,
+            "maxTokens": 1000,
             "temperature": 0.2,
             "topP": 0.9
         },
@@ -180,17 +211,18 @@ def call_bedrock_model(model_id, prompt):
     text_output = response["output"]["message"]["content"][0]["text"]
     return json.loads(text_output)
 
+
 def generate_llm_output(metrics):
 
     prompt = build_llm_prompt(metrics)
 
     try:
-        return call_bedrock_model(PRIMARY_MODEL, prompt)
+        return call_model(PRIMARY_MODEL, prompt)
     except Exception as e:
         print("Primary model failed:", str(e))
 
         try:
-            return call_bedrock_model(FALLBACK_MODEL, prompt)
+            return call_model(FALLBACK_MODEL, prompt)
         except Exception as e2:
             print("Fallback model failed:", str(e2))
             return None
@@ -203,22 +235,26 @@ def fallback_output(metrics):
 
     return {
         "executive_summary": (
-            f"{metrics['at_risk']} out of {metrics['total_experiments']} "
-            "experiments exceed the delay threshold."
+            f"{metrics['at_risk']} out of {metrics['total_experiments']} experiments "
+            f"currently exceed the delay threshold, representing {metrics['risk_pct']}% "
+            "of active workflows. Operational pressure may require proactive scheduling adjustments."
         ),
         "risk_interpretation": (
-            "Operational variability and workflow pressure are contributing "
-            "to elevated delay probability."
+            "Workflow variability and queue congestion appear to be contributing "
+            "to elevated delay probabilities. Monitoring operational bottlenecks "
+            "and instrument readiness may reduce compounding effects."
         ),
         "recommendations": [
-            "Prioritize high-risk experiments earlier in scheduling windows.",
-            "Validate instrument readiness before critical workflows.",
-            "Monitor queue congestion and redistribute workload where feasible."
+            "Prioritize high-risk experiments earlier in scheduling windows to reduce peak congestion impact.",
+            "Confirm instrument readiness and calibration stability before initiating critical workflows.",
+            "Monitor queue load distribution and rebalance experiments where capacity allows.",
+            "Investigate recurring workflow overrun patterns for systemic process improvement."
         ]
     }
 
+
 # --------------------------------------------------
-# Email Content Builder
+# Email Builder
 # --------------------------------------------------
 
 def build_html_email(top_df, insights, llm_output, report_date):
@@ -238,71 +274,88 @@ def build_html_email(top_df, insights, llm_output, report_date):
         """
 
     rec_html = "".join(
-        [f"<li>{rec}</li>" for rec in llm_output["recommendations"]]
+        [f"<li style='margin-bottom:8px;'>{rec}</li>" for rec in llm_output["recommendations"]]
     )
 
     return f"""
     <html>
-    <body style="font-family:Arial; background:#f4f6f9; padding:30px;">
+    <body style="margin:0; padding:0; font-family:Arial, Helvetica, sans-serif; background:#f4f6f9;">
     <div style="max-width:950px; margin:auto; background:white; padding:30px;">
 
     <h2 style="color:#003366;">🧪 Roche Lab Experiment Delay Risk Briefing</h2>
-    <p>Report generated on {report_date}</p>
+    <p style="color:#6c757d;">Report generated on {report_date}</p>
 
-    <div style="background:#f8f9fa; padding:20px; border-radius:8px;">
+    <div style="background:#f8f9fa; padding:22px; border-radius:8px;">
         <h3>Executive Summary</h3>
-        <p>{llm_output['executive_summary']}</p>
+        <p style="line-height:1.6;">{llm_output['executive_summary']}</p>
 
         <h4>Risk Interpretation</h4>
-        <p>{llm_output['risk_interpretation']}</p>
+        <p style="line-height:1.6;">{llm_output['risk_interpretation']}</p>
 
-        <span style="
-            background:{insights['severity_color']};
-            color:white;
-            padding:6px 12px;
-            border-radius:15px;">
-            {insights['severity']}
-        </span>
+        <div style="margin-top:15px;">
+            <span style="
+                background:{insights['severity_color']};
+                color:white;
+                padding:8px 14px;
+                border-radius:20px;
+                font-weight:bold;">
+                {insights['severity']}
+            </span>
+        </div>
+
+        <div style="margin-top:15px;">
+            <strong>Priority Impact (At Risk):</strong>
+            {insights['priority_html']}
+        </div>
     </div>
 
-    <div style="margin-top:25px;">
-        <h3>📌 Recommended Actions</h3>
-        <ul>{rec_html}</ul>
+    <div style="margin-top:30px;">
+        <h3>📌 Recommended Operational Actions</h3>
+        <ul style="line-height:1.7;">
+            {rec_html}
+        </ul>
     </div>
 
-    <h3 style="margin-top:30px;">🚨 Experiments Requiring Immediate Attention</h3>
+    <h3 style="margin-top:35px;">🚨 Experiments Requiring Immediate Attention</h3>
 
-    <table style="width:100%; border-collapse:collapse;">
+    <table style="width:100%; border-collapse:collapse; table-layout:fixed; font-size:14px; margin-top:10px;">
         <thead>
             <tr style="background:#343a40; color:white;">
-                <th>Experiment</th>
-                <th>Type</th>
-                <th>Instrument</th>
-                <th>Priority</th>
-                <th>Overrun Ratio</th>
-                <th>Delay Probability</th>
+                <th style="padding:10px;">Experiment</th>
+                <th style="padding:10px;">Type</th>
+                <th style="padding:10px;">Instrument</th>
+                <th style="padding:10px;">Priority</th>
+                <th style="padding:10px;">Overrun Ratio</th>
+                <th style="padding:10px;">Delay Probability</th>
             </tr>
         </thead>
         <tbody>{rows}</tbody>
     </table>
 
-    <div style="text-align:center; margin-top:30px;">
+    <div style="text-align:center; margin-top:35px;">
         <a href="{DASHBOARD_URL}"
-           style="background:#005eb8; color:white; padding:12px 24px;
-           text-decoration:none; border-radius:6px;">
-           🔎 Access Full Risk Dashboard
+        style="background:#005eb8; color:white; padding:12px 24px; text-decoration:none; border-radius:6px; font-weight:bold;">
+            🔎 Access Full Risk Dashboard
         </a>
     </div>
 
-    <p style="font-size:12px; color:#777; margin-top:30px;">
-    experiment_at_risk_score represents ML model probability of delay.
-    experiment_at_risk reflects classification threshold.
+    <hr style="margin-top:40px; border:none; border-top:1px solid #ddd;">
+
+    <p style="font-size:12px; color:#6c757d;">
+    <strong>Model Notes:</strong><br>
+    • Experiment At Risk Score represents the ML-estimated probability of delay.<br>
+    • Experiment At Risk reflects classification based on the deployed threshold.
+    </p>
+
+    <p style="font-size:12px; color:#6c757d;">
+    Generated automatically by the Roche Lab Event-Driven MLOps Intelligence Platform Powered by Amazon Web Services.
     </p>
 
     </div>
     </body>
     </html>
     """
+
 # --------------------------------------------------
 # Email Sender
 # --------------------------------------------------
@@ -321,7 +374,7 @@ def send_email(html_content):
     sg.send(message)
 
 # --------------------------------------------------
-# Lamabda Handler
+# Lambda Handler
 # --------------------------------------------------
 
 def lambda_handler(event, context):
