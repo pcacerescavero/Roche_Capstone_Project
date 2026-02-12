@@ -156,7 +156,7 @@ def build_html_email(top_df, insights, report_date):
                 {round(r['workflow_overrun_ratio'], 2)}
             </td>
             <td style="padding:10px; text-align:center; font-weight:bold;">
-                {round(r['operational_risk_score'], 2)}
+                {round(r['experiment_at_risk_score'], 2)}
             </td>
         </tr>
         """
@@ -209,7 +209,7 @@ def build_html_email(top_df, insights, report_date):
 
                 <div style="margin-top:15px;">
                     <strong>Priority Impact (At-Risk):</strong>
-                    {insights['priority_html']}
+                    {insights['priority_summary']}
                 </div>
             </div>
 
@@ -276,7 +276,7 @@ def build_html_email(top_df, insights, report_date):
             </div>
 
             <p style="margin-top:40px; font-size:12px; color:#6c757d;">
-                Experiment at Risk Score represents the model-estimated probability 
+                Experiment at Risk Score represents the ML model-estimated probability 
                 of workflow delay. Experiment at Risk reflects classification 
                 based on the deployed operational threshold.
             </p>
