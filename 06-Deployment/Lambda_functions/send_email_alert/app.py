@@ -322,7 +322,7 @@ def build_html_email(top_df, insights, llm_output, report_date):
         <p>{llm_output['driver_analysis']}</p>
 
         <div style="margin-top:15px;">
-            <span style="background:{insights['severity_color']}; color:white; padding:8px 14px; border-radius:20px;">
+            <span style="background:{insights['severity_color']}; color:black; padding:8px 14px; border-radius:20px;">
                 {insights['severity']} — {insights['stability_label']}
             </span>
         </div>
