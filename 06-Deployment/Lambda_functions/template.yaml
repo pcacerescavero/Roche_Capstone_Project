@@ -25,6 +25,8 @@ Parameters:
     Type: String
   DashboardDataImageUri:
     Type: String
+  GenerateBronzeDatasetsImageUri:
+    Type: String
   AWSS3Bucket:
     Type: String
   MLApiUrl:
@@ -126,6 +128,26 @@ Resources:
                 Resource: "*"
 
   # ----------------------------------------------------------
+  # 0. Bronze Dataset Generator (Scheduled)
+  # ----------------------------------------------------------
+  GenerateBronzeDatasetsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: generate-bronze-datasets
+      PackageType: Image
+      ImageUri: !Ref GenerateBronzeDatasetsImageUri
+      Role: !GetAtt LabMLOpsLambdaExecutionRole.Arn
+
+      Environment:
+        Variables:
+          AWS_S3_BUCKET_NAME: !Ref AWSS3Bucket
+          AWS_S3_BRONZE_LAYER: !Ref BronzeLayerPrefix
+          AWS_S3_BRONZE_LAYER_WORKFLOWS: !Ref BronzeWorkflowFolder
+          AWS_S3_BRONZE_LAYER_INSTRUMENTS: !Ref BronzeTelemetryFolder
+          AWS_S3_BRONZE_LAYER_REAGENTS: !Ref BronzeReagentsFolder
+          AWS_S3_BRONZE_LAYER_QUEUE: !Ref BronzeQueueFolder
+
+  # ----------------------------------------------------------
   # 1️. Raw → Silver
   # ----------------------------------------------------------
   ConsolidateDatasetFunction:
@@ -219,6 +241,14 @@ Resources:
   # ----------------------------------------------------------
   # EventBridge Rules
   # ----------------------------------------------------------
+  BronzeDatasetScheduleRule:
+    Type: AWS::Events::Rule
+    Properties:
+      ScheduleExpression: cron(0 12 ? * MON *)
+      State: ENABLED
+      Targets:
+        - Arn: !GetAtt GenerateBronzeDatasetsFunction.Arn
+          Id: BronzeDatasetScheduleTarget
 
   RawToSilverRule:
     Type: AWS::Events::Rule
@@ -301,6 +331,14 @@ Resources:
   # ----------------------------------------------------------
   # Lambda Invoke Permissions
   # ----------------------------------------------------------
+  BronzeDatasetSchedulePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref GenerateBronzeDatasetsFunction
+      Action: lambda:InvokeFunction
+      Principal: events.amazonaws.com
+      SourceArn: !GetAtt BronzeDatasetScheduleRule.Arn
+
   RawToSilverPermission:
     Type: AWS::Lambda::Permission
     Properties:
@@ -337,6 +375,9 @@ Resources:
 # Outputs
 # ------------------------------------------------------------
 Outputs:
+  GenerateBronzeDatasetsFunctionName:
+    Value: !Ref GenerateBronzeDatasetsFunction
+    
   ConsolidateDatasetFunctionName:
     Value: !Ref ConsolidateDatasetFunction
 

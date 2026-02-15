@@ -50,6 +50,24 @@ jobs:
       # -------------------------------------------------
       # 6. Reusable build function
       # -------------------------------------------------
+      - name: Build Generate Bronze Datasets Lambda
+        id: generatebronze
+        run: |
+          REPO_NAME=generate-bronze-datasets
+          IMAGE_URI="${{ secrets.AWS_ACCOUNT_ID }}.dkr.ecr.${{ secrets.AWS_REGION }}.amazonaws.com/${REPO_NAME}:${IMAGE_TAG}"
+
+          aws ecr describe-repositories --repository-names ${REPO_NAME} || \
+            aws ecr create-repository --repository-name ${REPO_NAME}
+
+          docker buildx build \
+            --platform linux/amd64 \
+            --provenance=false \
+            --push \
+            -t ${IMAGE_URI} \
+            06-Deployment/Lambda_functions/generate_datasets
+
+          echo "image_uri=${IMAGE_URI}" >> $GITHUB_OUTPUT
+
       - name: Build Consolidate Dataset Lambda
         id: consolidate
         run: |
@@ -136,6 +154,7 @@ jobs:
             --parameter-overrides \
               AWSS3Bucket=${{ secrets.AWS_S3_BUCKET_NAME }} \
               MLApiUrl=${{ secrets.ML_API_URL }} \
+              GenerateBronzeDatasetsImageUri=${{ steps.generatebronze.outputs.image_uri }} \
               ConsolidateDatasetImageUri=${{ steps.consolidate.outputs.image_uri }} \
               RunInferenceImageUri=${{ steps.inference.outputs.image_uri }} \
               SendRiskEmailImageUri=${{ steps.sendemail.outputs.image_uri }} \
