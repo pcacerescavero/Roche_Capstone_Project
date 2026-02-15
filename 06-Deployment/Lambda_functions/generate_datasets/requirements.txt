@@ -1,6 +1,7 @@
 # Data Manipulation
 numpy
 pandas
+pyarrow
 
 # Database
 boto3
