@@ -340,23 +340,24 @@ def upload_parquet(df, folder, prefix):
 
 def lambda_handler(event, context):
 
-    for scenario in SCENARIOS:
+    scenario = np.random.choice(SCENARIOS)
+    print(f"Selected scenario for this run: {scenario}")
 
-        # 1️. Workflows
-        workflow_df = generate_workflow_logs(scenario)
+    # 1️. Workflows
+    workflow_df = generate_workflow_logs(scenario)
 
-        # 2️. Queue logs
-        queue_df = generate_queue_logs(scenario)
+    # 2️. Queue logs
+    queue_df = generate_queue_logs(scenario)
 
-        # 3.Reagents
-        reagent_df = generate_reagent_logs(workflow_df, scenario)
+    # 3.Reagents
+    reagent_df = generate_reagent_logs(workflow_df, scenario)
 
-        # 4️. Telemetry
-        telemetry_df = generate_instrument_telemetry(workflow_df, scenario)
+    # 4️. Telemetry
+    telemetry_df = generate_instrument_telemetry(workflow_df, scenario)
 
-        upload_parquet(workflow_df, WORKFLOWS_PATH, prefix="workflow_logs")
-        upload_parquet(queue_df, QUEUE_PATH, prefix="queue_logs")
-        upload_parquet(reagent_df, REAGENTS_PATH, prefix="reagent_logs")
-        upload_parquet(telemetry_df, INSTRUMENTS_PATH, prefix="instrument_telemetry")
+    upload_parquet(workflow_df, WORKFLOWS_PATH, prefix="workflow_logs")
+    upload_parquet(queue_df, QUEUE_PATH, prefix="queue_logs")
+    upload_parquet(reagent_df, REAGENTS_PATH, prefix="reagent_logs")
+    upload_parquet(telemetry_df, INSTRUMENTS_PATH, prefix="instrument_telemetry")
 
     return {"status": "datasets generated successfully"}

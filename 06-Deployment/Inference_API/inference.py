@@ -86,6 +86,16 @@ def apply_feature_engineering(df: pd.DataFrame) -> pd.DataFrame:
 
     return df
 
+# ---------------------------------------------
+# Load artifacts ONCE at startup
+# ---------------------------------------------
+logging.info("Loading model and preprocessor at startup...")
+
+MODEL = load_latest_model()
+PREPROCESSOR = load_latest_preprocessor()
+
+logging.info("Artifacts loaded successfully")
+
 # --------------------------------------------------
 # Main inference entrypoint (used by API)
 # --------------------------------------------------
@@ -149,8 +159,8 @@ def run_inference_on_dataframe(
     # --------------------------------------------------
     # Load artifacts
     # --------------------------------------------------
-    model = load_latest_model()
-    preprocessor = load_latest_preprocessor()
+    model = MODEL
+    preprocessor = PREPROCESSOR
 
     # --------------------------------------------------
     # Transform + Predict
