@@ -159,7 +159,7 @@ def process():
 
         if drift_detected or not model_key or not prep_key:
             logging.warning("Drift detected or missing model — retraining")
-            retrain_model_on_dataframe(open_df)
+            #retrain_model_on_dataframe(open_df)
             retrained = True
 
             if drift_report:
@@ -194,6 +194,30 @@ def process():
         logging.exception("Inference pipeline failed")
         return jsonify({"status": "failed", "error": str(e)}), 500
 
+@app.route("/retrain", methods=["POST"])
+def retrain():
+
+    payload = request.get_json() or {}
+    silver_key = payload.get("object_key")
+
+    if not silver_key:
+        return jsonify({"status": "failed", "error": "Missing object_key"}), 400
+
+    try:
+        logging.info(f"Retraining triggered for: {silver_key}")
+
+        open_df = load_parquet_from_s3(silver_key)
+
+        retrain_model_on_dataframe(open_df)
+
+        return jsonify({
+            "status": "success",
+            "message": "Model retrained successfully"
+        }), 200
+
+    except Exception as e:
+        logging.exception("Retraining failed")
+        return jsonify({"status": "failed", "error": str(e)}), 500
 
 # --------------------------------------------------
 # Local entrypoint

@@ -3,18 +3,20 @@ import logging
 import os
 import requests
 
+logging.basicConfig(level=logging.INFO)
+
 def lambda_handler(event, context):
     try:
         logging.info(f"Received event: {json.dumps(event)}")
 
-        # Support both EventBridge and direct S3 trigger - they have different event formats
+        # -----------------------------------------
+        # Extract S3 key (S3 or EventBridge format)
+        # -----------------------------------------
         if "Records" in event:
-            # Direct S3 trigger format
             record = event["Records"][0]
             bucket = record["s3"]["bucket"]["name"]
             key = record["s3"]["object"]["key"]
         else:
-            # EventBridge format
             bucket = event["detail"]["bucket"]["name"]
             key = event["detail"]["object"]["key"]
 
@@ -22,17 +24,49 @@ def lambda_handler(event, context):
 
         ML_API_URL = os.environ["ML_API_URL"]
 
-        logging.info(f"Sending POST request to ML API at {ML_API_URL} with object key: {key}")
+        # -----------------------------------------
+        # 1. Call inference endpoint
+        # -----------------------------------------
+        process_url = f"{ML_API_URL}/process"
 
-        response = requests.post(ML_API_URL, json={"object_key": key})
+        logging.info(f"Calling inference endpoint: {process_url}")
 
-        logging.info(f"API Response {response.status_code}: {response.text}")
+        response = requests.post(
+            process_url,
+            json={"object_key": key},
+            timeout=60
+        )
+
+        logging.info(f"Inference response {response.status_code}: {response.text}")
+
+        response.raise_for_status()
+
+        result = response.json()
+
+        # -----------------------------------------
+        # 2. If drift detected → trigger retraining
+        # -----------------------------------------
+        if result.get("drift_detected"):
+            retrain_url = f"{ML_API_URL}/retrain"
+
+            logging.warning("Drift detected — triggering retraining")
+
+            # Fire-and-forget retraining
+            try:
+                requests.post(
+                    retrain_url,
+                    json={"object_key": key},
+                    timeout=5   # Do NOT wait for training
+                )
+                logging.info("Retraining endpoint triggered successfully")
+            except Exception as retrain_error:
+                logging.error(f"Retraining trigger failed: {retrain_error}")
 
         return {
-            "statusCode": response.status_code,
+            "statusCode": 200,
             "body": json.dumps({
                 "message": "Inference completed",
-                "api_response": response.json()
+                "api_response": result
             })
         }
 
