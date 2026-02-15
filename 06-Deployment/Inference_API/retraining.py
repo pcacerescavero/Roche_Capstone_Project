@@ -11,7 +11,7 @@ import matplotlib.pyplot as plt
 import seaborn as sns
 from io import BytesIO
 from datetime import datetime
-from sklearn.model_selection import train_test_split, StratifiedKFold, GridSearchCV
+from sklearn.model_selection import train_test_split, StratifiedKFold, RandomizedSearchCV
 from sklearn.metrics import (
     accuracy_score,
     precision_score,
@@ -23,8 +23,7 @@ from sklearn.pipeline import Pipeline
 from sklearn.compose import ColumnTransformer
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 from sklearn.impute import SimpleImputer
-#from sklearn.ensemble import RandomForestClassifier
-from sklearn.linear_model import LogisticRegression
+from lightgbm import LGBMClassifier
 import logging
 
 logging.basicConfig(level=logging.INFO)
@@ -92,6 +91,9 @@ def save_df_to_s3(df, key):
 # --------------------------------------------------
 def retrain_model_on_dataframe(df: pd.DataFrame):
     logging.info("Starting model retraining")
+
+    # Adding Random State for reproducibility
+    RANDOM_STATE = 1995
 
     df_model = df.copy()
 
@@ -254,38 +256,70 @@ def retrain_model_on_dataframe(df: pd.DataFrame):
         stratify=y,
         random_state=1995)
 
+    # Define preprocessing pipelines for numeric and categorical features
+    numerical_pipeline = Pipeline(steps=[
+        ("scaler", StandardScaler())
+        ])
+
+    categorical_pipeline = Pipeline(steps=[
+        ("onehot", OneHotEncoder(handle_unknown="infrequent_if_exist", 
+                                drop="first", sparse_output=False))
+        ])
+
+    # Combine pipelines into a ColumnTransformer
     preprocessor = ColumnTransformer(
-        transformers=[("num", StandardScaler(), num_cols),
-                    ("cat", OneHotEncoder(handle_unknown="ignore", drop="first", sparse_output=False), cat_cols),], 
-                    remainder="drop")
+        transformers=[("num", numerical_pipeline, num_cols),
+                    ("cat", categorical_pipeline, cat_cols),
+        ], remainder="drop")
     
+    # Fit the preprocessor on the training data and transform both training and test sets
     X_train = preprocessor.fit_transform(X_train)
     X_test = preprocessor.transform(X_test)
 
-    model = LogisticRegression(solver="saga", 
-                               class_weight="balanced", 
-                               max_iter=3000, 
-                               tol=1e-3,
-                               random_state=1995)
+    # Addressing class imbalance with scale_pos_weight for LightGBM
+    neg = (y_train == 0).sum()
+    pos = (y_train == 1).sum()
+    scale_pos_weight = (neg / pos) if pos > 0 else 1.0
+    print(f"scale_pos_weight (neg/pos) = {scale_pos_weight:.3f}")
 
-    param_grid = {
-        "C": [0.01, 0.1, 1.0, 10.0],
-        "l1_ratio": [0.0, 1.0],   # 0 = L2, 1 = L1
-    }
+    # Define the LightGBM model and hyperparameter search space
+    model  = LGBMClassifier(objective="binary",
+                            random_state=RANDOM_STATE,
+                            n_jobs=-1,
+                            scale_pos_weight=scale_pos_weight,
+                            verbosity=-1)
+
+    param_grid = {"clf__n_estimators": [300, 600, 900],     
+                "clf__learning_rate": [0.03, 0.05, 0.1],
+                "clf__num_leaves": [31, 63, 127],
+                "clf__max_depth": [-1, 5, 10],
+                "clf__min_child_samples": [20, 40, 80],
+                "clf__subsample": [0.8, 1.0],
+                "clf__colsample_bytree": [0.8, 1.0],
+                "clf__reg_alpha": [0.0, 0.5, 1.0],
+                "clf__reg_lambda": [0.5, 1.0, 10.0],
+                }
 
     cv = StratifiedKFold(
         n_splits=5,
         shuffle=True,
-        random_state=1995)
+        random_state=RANDOM_STATE)
 
-    grid_search = GridSearchCV(
-        estimator=model,
-        param_grid=param_grid,
-        scoring="roc_auc",
-        cv=cv,
-        n_jobs=-1,
-        verbose=1)
+    # Using RandomizedSearchCV for more efficient hyperparameter tuning
+    grid_search  = RandomizedSearchCV(estimator=model,
+                                    param_distributions=param_grid,
+                                    n_iter=30,
+                                    scoring="roc_auc",
+                                    cv=cv,
+                                    n_jobs=-1,
+                                    verbose=1,
+                                    refit=True,
+                                    random_state=RANDOM_STATE
+                                )
 
+    # --------------------------------------------------
+    # MLflow logging
+    # --------------------------------------------------
     with mlflow.start_run():
 
         grid_search.fit(X_train, y_train)
@@ -364,7 +398,7 @@ def retrain_model_on_dataframe(df: pd.DataFrame):
         # Save artifacts to S3
         # ----------------------------
         model_name = _next_version(ML_MODELS_PREFIX, "experiment_risk_model")
-        prep_name = _next_version(PREPROCESSORS_PREFIX, "preprocessor")
+        prep_name = _next_version(PREPROCESSORS_PREFIX, "experiment_risk_preprocessor")
 
         joblib.dump(best_model, "/tmp/model.pkl")
         joblib.dump(preprocessor, "/tmp/prep.pkl")

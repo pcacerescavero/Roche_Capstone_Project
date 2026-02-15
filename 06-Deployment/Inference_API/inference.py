@@ -160,10 +160,10 @@ def run_inference_on_dataframe(
     probabilities = model.predict_proba(X_transformed)[:, 1]
 
     # --------------------------------------------------
-    # Attach predictions
+    # Attach predictions to result dataframe
     # --------------------------------------------------
     result_df["experiment_at_risk_score"] = probabilities
-    result_df["experiment_at_risk"] = (probabilities > 0.80).astype(int)
+    result_df["experiment_at_risk"] = (probabilities > 0.58).astype(int)
 
     logging.info("Inference completed successfully")
 
