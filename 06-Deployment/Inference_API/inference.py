@@ -173,6 +173,8 @@ def run_inference_on_dataframe(
     # Attach predictions to result dataframe
     # --------------------------------------------------
     result_df["experiment_at_risk_score"] = probabilities
+
+    # Using a threshold of 0.58 based on Cost Efficiency results
     result_df["experiment_at_risk"] = (probabilities > 0.58).astype(int)
 
     logging.info("Inference completed successfully")
