@@ -270,6 +270,17 @@ def generate_instrument_telemetry(workflow_df, scenario):
     else:
         error_probability = 0.05
 
+    base_probs = np.array([0.1, 0.35, 0.35, 0.15])  # warmup, start, stop, idle
+    base_sum = base_probs.sum()
+
+    # Scale non-error probabilities so total = 1
+    scaled_probs = base_probs * (1 - error_probability) / base_sum
+
+    probabilities = np.append(scaled_probs, error_probability)
+
+    # Safety check
+    assert np.isclose(probabilities.sum(), 1.0), "Probabilities must sum to 1"
+
     for _, row in workflow_df.iterrows():
 
         exp_id = row["experiment_id"]
@@ -284,13 +295,7 @@ def generate_instrument_telemetry(workflow_df, scenario):
 
             event_type = np.random.choice(
                 ["warmup", "start", "stop", "idle", "error"],
-                p=[
-                    0.1,
-                    0.35,
-                    0.35,
-                    0.15,
-                    error_probability
-                ]
+                p=probabilities
             )
 
             duration = np.random.exponential(20)
