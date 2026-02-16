@@ -318,14 +318,14 @@ Predict the operational risk score for experiments, indicating likelihood of del
 - Interaction features
 - Time-series derived metrics
 
-### Model Performance
+### Model Performance with optimized threshold
 
 | Metric | XGBoost | LightGBM |
 |--------|---------|----------|
-| Accuracy | 0.87 | 0.85 |
-| Precision | 0.89 | 0.87 |
-| Recall | 0.84 | 0.82 |
-| F1-Score | 0.86 | 0.84 |
+| ROC-AUC | 0.981 | 0.980 |
+| Precision | 0.811 | 0.795 |
+| Recall | 0.908 | 0.919 |
+| F1-Score | 0.856 | 0.852 |
 
 ### Model Monitoring
 
