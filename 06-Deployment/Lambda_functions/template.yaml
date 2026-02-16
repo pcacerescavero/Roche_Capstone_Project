@@ -186,6 +186,7 @@ Resources:
           AWS_S3_SILVER_LAYER: !Ref SilverLayerPrefix
           AWS_S3_SILVER_LAYER_EXPERIMENTS: !Ref SilverExperimentsFolder
           AWS_S3_GOLD_LAYER: !Ref GoldLayerPrefix
+          AWS_S3_ARCHIVE_LAYER: !Ref ArchiveLayerPrefix
           ML_API_URL: !Ref MLApiUrl
 
   # ----------------------------------------------------------

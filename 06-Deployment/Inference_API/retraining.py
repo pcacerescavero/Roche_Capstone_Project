@@ -361,7 +361,7 @@ def retrain_model_on_dataframe(df: pd.DataFrame):
             preprocessor.get_feature_names_out()
         )
 
-        importances = best_model.coef_[0]
+        importances = best_model.feature_importances_
 
         var_imp_df = (
             pd.DataFrame({
@@ -406,7 +406,7 @@ def retrain_model_on_dataframe(df: pd.DataFrame):
         s3.upload_file("/tmp/model.pkl", S3_BUCKET, f"{ML_MODELS_PREFIX}/{model_name}")
         s3.upload_file("/tmp/prep.pkl", S3_BUCKET, f"{PREPROCESSORS_PREFIX}/{prep_name}")
 
-        mlflow.log_param("model_type", "RandomForestClassifier")
+        mlflow.log_param("model_type", "LGBMClassifier")
         mlflow.set_tag("model_s3_key", f"{ML_MODELS_PREFIX}/{model_name}")
         mlflow.set_tag("preprocessor_s3_key", f"{PREPROCESSORS_PREFIX}/{prep_name}")
 
