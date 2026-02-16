@@ -2,7 +2,7 @@
 
 ## Capstone Project - MBDS Term 3
 
-**Author:** Flavio Valerio  
+**Author:** Roche - Group 1
 **Date:** February 16, 2026  
 **Project Version:** 0.1.0
 
@@ -166,7 +166,7 @@ flowchart LR
     Sources[Lab Instruments and Workflow Systems]
 
     %% Architecture Box
-    subgraph AWS_MLOps_Platform[\"AWS Event Driven Lakehouse MLOps Platform\"]
+    subgraph AWS_MLOps_Platform["AWS Event Driven Lakehouse MLOps Platform"]
 
         %% Data Lake Layers
         Bronze[S3 Bronze Layer]
