@@ -264,7 +264,7 @@ Resources:
               - !Ref AWSS3Bucket
           object:
             key:
-              - prefix: !Sub "${BronzeLayerPrefix}/"
+              - prefix: !Sub "${BronzeLayerPrefix}/${BronzeWorkflowFolder}/"
       Targets:
         - Arn: !GetAtt ConsolidateDatasetFunction.Arn
           Id: RawToSilverTarget

@@ -355,9 +355,9 @@ def lambda_handler(event, context):
     # 4️. Telemetry
     telemetry_df = generate_instrument_telemetry(workflow_df, scenario)
 
-    upload_parquet(workflow_df, WORKFLOWS_PATH, prefix="workflow_logs")
     upload_parquet(queue_df, QUEUE_PATH, prefix="queue_logs")
     upload_parquet(reagent_df, REAGENTS_PATH, prefix="reagent_logs")
     upload_parquet(telemetry_df, INSTRUMENTS_PATH, prefix="instrument_telemetry")
+    upload_parquet(workflow_df, WORKFLOWS_PATH, prefix="workflow_logs")
 
     return {"status": "datasets generated successfully"}
