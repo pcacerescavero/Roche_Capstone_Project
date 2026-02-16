@@ -14,7 +14,7 @@ from sendgrid.helpers.mail import Mail
 logging.basicConfig(level=logging.INFO)
 
 # --------------------------------------------------
-# Environment Variables
+# Environment Variables and AWS Configuration
 # --------------------------------------------------
 
 SENDGRID_API_KEY = os.getenv("SENDGRID_API_KEY")
@@ -26,6 +26,7 @@ FALLBACK_MODEL = os.getenv("AWS_BEDROCK_FALLBACK_MODEL")
 if not SENDGRID_API_KEY or not EMAIL_FROM or not EMAIL_TO:
     raise RuntimeError("Missing required email configuration environment variables.")
 
+s3 = boto3.client("s3")
 bedrock = boto3.client("bedrock-runtime")
 
 # --------------------------------------------------
