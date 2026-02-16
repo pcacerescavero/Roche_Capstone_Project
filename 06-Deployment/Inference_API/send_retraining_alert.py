@@ -22,12 +22,19 @@ EMAIL_FROM = os.getenv("ALERT_EMAIL_FROM")
 EMAIL_TO = [email.strip() for email in os.getenv("ALERT_EMAIL_TO", "").split(",") if email.strip()]
 PRIMARY_MODEL = os.getenv("AWS_BEDROCK_PRIMARY_MODEL")
 FALLBACK_MODEL = os.getenv("AWS_BEDROCK_FALLBACK_MODEL")
+AWS_REGION = os.getenv("AWS_REGION")
 
 if not SENDGRID_API_KEY or not EMAIL_FROM or not EMAIL_TO:
     raise RuntimeError("Missing required email configuration environment variables.")
 
 s3 = boto3.client("s3")
-bedrock = boto3.client("bedrock-runtime")
+
+if not AWS_REGION:
+    raise RuntimeError("AWS_REGION must be set for Bedrock.")
+
+bedrock = boto3.client(
+    "bedrock-runtime",
+    region_name=AWS_REGION)
 
 # --------------------------------------------------
 # Drift Insight Extraction
