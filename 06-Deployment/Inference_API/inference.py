@@ -131,6 +131,8 @@ def run_inference_on_dataframe(
     model_features = preprocessor.feature_names_in_.tolist()
 
     X = df_fe[model_features]
+    print(X.shape)
+    print(model_features)
 
     # --------------------------------------------------
     # Transform + Predict
