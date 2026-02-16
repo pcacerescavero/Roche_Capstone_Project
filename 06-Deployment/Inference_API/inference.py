@@ -122,45 +122,15 @@ def run_inference_on_dataframe(
     df_fe = apply_feature_engineering(df)
 
     # --------------------------------------------------
-    # Select final model features (Must match training!)
-    # --------------------------------------------------
-    model_features = [
-        'experiment_type',
-        'instrument_status',
-        'priority_level',
-        'scientist_experience_level',
-        'last_incident_type',
-        'max_step_delay_ratio',
-        'delay_variance',
-        'n_delayed_steps',
-        'avg_lab_occupancy',
-        'n_incidents',
-        'any_incident',
-        'avg_hour_of_day',
-        'day_of_week',
-        'n_sequence_violations',
-        'any_instrument_error',
-        'total_warmup_time_min',
-        'total_idle_time_min',
-        'temperature_range',
-        'n_reagents_used',
-        'min_reagent_stock',
-        'events_per_step',
-        'temperature_instability',
-        'humidity_instability',
-        'load_pressure',
-        'queue_delay_pressure',
-        'errors_per_hour',
-        'events_per_hour'
-    ]
-
-    X = df_fe[model_features]
-
-    # --------------------------------------------------
     # Load artifacts
     # --------------------------------------------------
     model = MODEL
     preprocessor = PREPROCESSOR
+
+    # Selecting Features from Processing Pipeline (Must match training!)
+    model_features = preprocessor.feature_names_in_.tolist()
+
+    X = df_fe[model_features]
 
     # --------------------------------------------------
     # Transform + Predict
