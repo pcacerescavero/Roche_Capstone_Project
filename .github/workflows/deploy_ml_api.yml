@@ -91,7 +91,7 @@ jobs:
           ALERT_EMAIL_FROM: ${{ secrets.AWS_EMAIL_FROM }}
           SENDGRID_API_KEY: ${{ secrets.SENDGRID_API_KEY }}
           AWS_BEDROCK_PRIMARY_MODEL: ${{secrets.AWS_BEDROCK_PRIMARY_MODEL}}
-          AAWS_BEDROCK_FALLBACK_MODEL: ${{secrets.AWS_BEDROCK_FALLBACK_MODEL}}
+          AWS_BEDROCK_FALLBACK_MODEL: ${{secrets.AWS_BEDROCK_FALLBACK_MODEL}}
 
         with:
           host: ${{ secrets.EC2_ELASTIC_IP }}
