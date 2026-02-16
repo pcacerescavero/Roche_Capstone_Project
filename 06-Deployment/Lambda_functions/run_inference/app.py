@@ -84,7 +84,7 @@ def lambda_handler(event, context):
 
             logging.warning("Drift detected — triggering retraining")
 
-            latest_archive_key = get_latest_archive_object(bucket)
+            latest_archive_key = get_latest_archive_object()
 
             # Fire-and-forget retraining
             try:

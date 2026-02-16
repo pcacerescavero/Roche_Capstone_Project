@@ -198,17 +198,17 @@ def process():
 def retrain():
 
     payload = request.get_json() or {}
-    silver_key = payload.get("object_key")
+    archive_key = payload.get("object_key")
 
-    if not silver_key:
+    if not archive_key:
         return jsonify({"status": "failed", "error": "Missing object_key"}), 400
 
     try:
-        logging.info(f"Retraining triggered for: {silver_key}")
+        logging.info(f"Retraining triggered for: {archive_key}")
 
-        open_df = load_parquet_from_s3(silver_key)
+        retraining_df = load_parquet_from_s3(archive_key)
 
-        retrain_model_on_dataframe(open_df)
+        retrain_model_on_dataframe(retraining_df)
 
         return jsonify({
             "status": "success",
