@@ -456,5 +456,4 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 
 ---
 
-*This capstone project demonstrates the application of MLOps principles to solve real-world laboratory management challenges through predictive analytics and automated monitoring systems.*</content>
-<parameter name="filePath">c:\Users\fceva\OneDrive\Documentos\MBDS\Term 3\Capstone Project\README.md
+*This capstone project demonstrates the application of MLOps principles to solve real-world laboratory management challenges through predictive analytics and automated monitoring systems.*
