@@ -2,8 +2,10 @@
 
 ## Capstone Project - MBDS Term 3
 
-**Author:** Roche - Group 1 
-**Date:** February 16, 2026  
+**Author:** Roche - Group 1
+
+**Date:** February 16, 2026
+
 **Project Version:** 0.1.0
 
 ## Table of Contents
