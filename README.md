@@ -114,197 +114,239 @@ The system helps laboratory managers:
 
 ### High-Level Architecture
 
-The system follows an event-driven lakehouse architecture deployed on AWS, utilizing serverless components for scalability and cost-efficiency.
+The system follows an event-driven lakehouse architecture deployed on AWS, utilizing serverless components and containerized services for scalability and cost-efficiency.
 
 ```mermaid
-flowchart LR
+flowchart TD
 
-    Sources[Lab Instruments / Workflow Systems]
+    Sources["🔬 Lab Instruments & Workflow Systems"]
 
-    subgraph AWS
-        S3Bronze[S3 Bronze Layer]
-        S3Silver[S3 Silver Layer]
-        S3Gold[S3 Gold Layer]
-        S3Dashboard[S3 Gold/dashboard_data]
+    subgraph AWS[" "]
+        subgraph DataLake["Data Lake Architecture"]
+            S3Bronze["S3 Bronze Layer<br/>Raw Data"]
+            S3Silver["S3 Silver Layer<br/>Cleaned Data"]
+            S3Gold["S3 Gold Layer<br/>Features"]
+        end
 
-        EventBridge[EventBridge Rules]
+        subgraph Events["Event Orchestration"]
+            EventBridge["AWS EventBridge<br/>Rules Engine"]
+        end
 
-        LambdaConsolidate[Lambda: Consolidate Dataset]
-        LambdaInference[Lambda: Run Inference Trigger]
-        LambdaEmail[Lambda: Send Risk Email]
-        LambdaDashboard[Lambda: Dashboard Sync]
+        subgraph Serverless["Serverless Processing"]
+            LambdaConsolidate["Lambda:<br/>Consolidate"]
+            LambdaInference["Lambda:<br/>Inference"]
+            LambdaEmail["Lambda:<br/>Email Alert"]
+            LambdaDashboard["Lambda:<br/>Dashboard"]
+        end
 
-        EC2API[EC2 Docker: Flask ML API]
-        MLflow[MLflow Tracking]
-        RDS[(RDS SQL Server)]
-        S3ML[S3 ml/mlflow_artifacts]
+        subgraph MLOps["ML Operations"]
+            EC2API["Flask API<br/>EC2 Docker"]
+            SageMaker["SageMaker<br/>Training"]
+            MLflow["MLflow<br/>Tracking"]
+            Models["S3 Models &<br/>Artifacts"]
+        end
 
-        ECR[ECR Repositories]
-
-        ElasticBeanstalk[Elastic Beanstalk]
-        Streamlit[Streamlit Dashboard]
-        Tableau[Embedded Tableau]
-
-        SendGrid[SendGrid Email Service]
+        subgraph Presentation["Visualization & Alerts"]
+            Dashboard["Streamlit<br/>Dashboard"]
+            Tableau["Tableau<br/>Embedded"]
+            SendGrid["SendGrid<br/>Alerts"]
+        end
     end
 
-    DevOps[GitHub Actions CI/CD]
+    CI_CD["GitHub Actions<br/>CI/CD"]
 
-    %% Data ingestion
-    Sources --> S3Bronze
-    S3Bronze --> EventBridge
-    EventBridge --> LambdaConsolidate
-    LambdaConsolidate --> S3Silver
+    %% Data Flow
+    Sources -->|Raw Data| S3Bronze
+    S3Bronze -->|Trigger| EventBridge
+    EventBridge -->|Process| LambdaConsolidate
+    LambdaConsolidate -->|Store| S3Silver
 
-    %% Inference flow
-    S3Silver --> EventBridge
-    EventBridge --> LambdaInference
-    LambdaInference --> EC2API
-    EC2API --> S3Gold
+    S3Silver -->|Trigger| EventBridge
+    EventBridge -->|Execute| LambdaInference
+    LambdaInference -->|Invoke| EC2API
+    EC2API -->|Predict| S3Gold
 
-    %% Drift & retraining
-    EC2API --> MLflow
-    MLflow --> RDS
-    MLflow --> S3ML
+    EC2API -->|Detect Drift| MLflow
+    MLflow -->|Trigger| SageMaker
+    SageMaker -->|Update| Models
+    EC2API -->|Load| Models
 
-    %% Email alerts
-    S3Gold --> EventBridge
-    EventBridge --> LambdaEmail
-    LambdaEmail --> SendGrid
+    S3Gold -->|Monitor| EventBridge
+    EventBridge -->|Alert| LambdaEmail
+    LambdaEmail -->|Send| SendGrid
 
-    %% Dashboard sync
-    S3Gold --> EventBridge
-    EventBridge --> LambdaDashboard
-    LambdaDashboard --> S3Dashboard
+    EventBridge -->|Sync| LambdaDashboard
+    LambdaDashboard -->|Update| Dashboard
+    Dashboard -->|Display| Tableau
 
-    %% Dashboard
-    S3Dashboard --> Streamlit
-    ElasticBeanstalk --> Streamlit
-    Streamlit --> Tableau
-
-    %% DevOps
-    DevOps --> ECR
-    DevOps --> ElasticBeanstalk
-    DevOps --> LambdaConsolidate
-    DevOps --> LambdaInference
-    DevOps --> LambdaEmail
-    DevOps --> LambdaDashboard
+    CI_CD -->|Deploy| EC2API
+    CI_CD -->|Deploy| LambdaConsolidate
+    CI_CD -->|Deploy| LambdaInference
+    CI_CD -->|Deploy| LambdaEmail
+    CI_CD -->|Deploy| LambdaDashboard
+    CI_CD -->|Build| SageMaker
 ```
 
-*Data flows from lab instruments through a multi-layer data lake, processed by serverless functions, and visualized through interactive dashboards.*
+*Event-driven data pipeline with serverless processing, ML inference, and real-time monitoring dashboards.*
 
 ### Low-Level Architecture
 
-Detailed component interactions showing the complete MLOps workflow.
+Detailed component interactions showing the complete MLOps workflow with training infrastructure.
 
 ```mermaid
-flowchart LR
+flowchart TB
 
-    %% External
-    Sources[Lab Instruments and Workflow Systems]
+    Sources["🔬 Lab Instruments &<br/>Workflow Systems"]
 
-    %% Architecture Box
-    subgraph AWS_MLOps_Platform["AWS Event Driven Lakehouse MLOps Platform"]
+    subgraph AWS["AWS Event-Driven Lakehouse MLOps Platform"]
 
-        %% Data Lake Layers
-        Bronze[S3 Bronze Layer]
-        Silver[S3 Silver Layer]
-        Gold[S3 Gold Layer]
-        DashboardData[S3 Gold Dashboard Data]
+        subgraph DataLake["📊 Data Lake"]
+            Bronze["S3 Bronze<br/>Raw Data<br/>Ingestion"]
+            Silver["S3 Silver<br/>Cleaned &<br/>Transformed"]
+            Gold["S3 Gold<br/>Feature Store<br/>Ready for ML"]
+            DashboardData["S3 Gold/<br/>dashboard_data"]
+        end
 
-        %% Event Orchestration
-        EventBridge[EventBridge Rules]
+        subgraph EventOrch["⚙️ Event Orchestration"]
+            EventBridge["AWS EventBridge<br/>Rule Engine"]
+        end
 
-        %% Serverless Compute
-        ConsolidateLambda[Lambda Consolidate Dataset]
-        InferenceLambda[Lambda Run Inference Trigger]
-        EmailLambda[Lambda Send Risk Email]
-        DashboardLambda[Lambda Dashboard Data Sync]
+        subgraph ETL["🔄 ETL Lambdas"]
+            ConsolidateLambda["Lambda:<br/>Consolidate Dataset<br/>Bronze→Silver"]
+            GenDataLambda["Lambda:<br/>Generate Datasets"]
+        end
 
-        %% ML API Layer
-        FlaskAPI[Flask API on EC2 Docker]
-        Drift[Drift Detection Module]
-        Retrain[Model Retraining Script]
+        subgraph Inference["🎯 Inference Layer"]
+            InferenceLambda["Lambda:<br/>Run Inference<br/>Trigger"]
+            FlaskAPI["Flask API<br/>on EC2 Docker<br/>REST Endpoints"]
+            Preprocessor["Model<br/>Preprocessor"]
+            XGBoostModel["XGBoost<br/>Model<br/>0.981 ROC-AUC"]
+        end
 
-        %% ML Governance
-        MLflow[MLflow Tracking Server]
-        RDS[(RDS SQL Server)]
-        MLArtifacts[S3 ml mlflow artifacts]
-        Models[S3 ml models and preprocessors]
+        subgraph Training["🚀 Training Infrastructure"]
+            DriftDetect["Drift Detection<br/>Module"]
+            SageMaker["SageMaker<br/>Training Job<br/>Docker Container"]
+            TrainScript["retraining.py<br/>Training Logic"]
+        end
 
-        %% Notifications
-        SendGrid[SendGrid Email Service]
+        subgraph MLGov["📋 ML Governance"]
+            MLflow["MLflow<br/>Tracking Server"]
+            RDS[("RDS SQL<br/>Tracking DB")]
+            MLArtifacts["S3 ml/<br/>mlflow_artifacts"]
+            Models["S3 ml/<br/>models &<br/>preprocessors"]
+        end
 
-        %% Dashboard Layer
-        ElasticBeanstalk[Elastic Beanstalk]
-        Streamlit[Streamlit Dashboard]
-        Tableau[Embedded Tableau Dashboard]
+        subgraph Notifications["📧 Alerts"]
+            EmailLambda["Lambda:<br/>Send Risk Email"]
+            SendGrid["SendGrid<br/>Email Service"]
+        end
 
-        %% CI CD
-        ECR[ECR Repositories]
-        GitHub[GitHub Actions CI CD]
+        subgraph Dashboard["📈 Visualization"]
+            DashboardLambda["Lambda:<br/>Dashboard Sync"]
+            ElasticBeanstalk["Elastic Beanstalk<br/>Host"]
+            Streamlit["Streamlit<br/>Dashboard"]
+            Tableau["Embedded Tableau<br/>Analytics"]
+        end
 
-        %% Data Flow
-
-        Sources --> Bronze
-        Bronze --> EventBridge
-        EventBridge --> ConsolidateLambda
-        ConsolidateLambda --> Silver
-
-        Silver --> EventBridge
-        EventBridge --> InferenceLambda
-        InferenceLambda --> FlaskAPI
-
-        FlaskAPI --> Models
-        FlaskAPI --> Gold
-
-        FlaskAPI --> Drift
-        Drift --> Retrain
-        Retrain --> MLflow
-        MLflow --> RDS
-        MLflow --> MLArtifacts
-        Retrain --> Models
-        Drift --> SendGrid
-
-        Gold --> EventBridge
-        EventBridge --> EmailLambda
-        EmailLambda --> SendGrid
-
-        Gold --> EventBridge
-        EventBridge --> DashboardLambda
-        DashboardLambda --> DashboardData
-
-        DashboardData --> Streamlit
-        ElasticBeanstalk --> Streamlit
-        Streamlit --> Tableau
-
-        GitHub --> ECR
-        GitHub --> ConsolidateLambda
-        GitHub --> InferenceLambda
-        GitHub --> EmailLambda
-        GitHub --> DashboardLambda
-        GitHub --> ElasticBeanstalk
-        GitHub --> FlaskAPI
-
+        subgraph CICD["🔧 DevOps"]
+            GitHub["GitHub Actions<br/>CI/CD"]
+            ECR["ECR<br/>Repositories"]
+        end
     end
+
+    %% Data Ingestion Flow
+    Sources -->|Raw Data| Bronze
+    Bronze -->|Trigger Event| EventBridge
+    EventBridge -->|Process| ConsolidateLambda
+    ConsolidateLambda -->|Store| Silver
+
+    %% Inference Flow
+    Silver -->|Trigger Event| EventBridge
+    EventBridge -->|Invoke| InferenceLambda
+    InferenceLambda -->|Call API| FlaskAPI
+    Models -->|Load| Preprocessor
+    Models -->|Load| XGBoostModel
+    Preprocessor -->|Transform| FlaskAPI
+    FlaskAPI -->|Predict| XGBoostModel
+    FlaskAPI -->|Store Predictions| Gold
+
+    %% Drift & Retraining
+    FlaskAPI -->|Monitor| DriftDetect
+    DriftDetect -->|Detected| SageMaker
+    SageMaker -->|Execute| TrainScript
+    TrainScript -->|Log Metrics| MLflow
+    MLflow -->|Track| RDS
+    MLflow -->|Store| MLArtifacts
+    TrainScript -->|Save| Models
+    DriftDetect -->|Alert if Drift| SendGrid
+
+    %% Alert Flow
+    Gold -->|Trigger Event| EventBridge
+    EventBridge -->|High Risk| EmailLambda
+    EmailLambda -->|Send Alert| SendGrid
+
+    %% Dashboard Flow
+    Gold -->|Trigger Event| EventBridge
+    EventBridge -->|Sync| DashboardLambda
+    DashboardLambda -->|Update| DashboardData
+    DashboardData -->|Load| Streamlit
+    Streamlit -->|Display| Tableau
+    ElasticBeanstalk -->|Host| Streamlit
+
+    %% CI/CD
+    GitHub -->|Build & Push| ECR
+    GitHub -->|Deploy| ConsolidateLambda
+    GitHub -->|Deploy| InferenceLambda
+    GitHub -->|Deploy| EmailLambda
+    GitHub -->|Deploy| DashboardLambda
+    GitHub -->|Deploy| FlaskAPI
+    GitHub -->|Deploy| ElasticBeanstalk
+    ECR -->|Image| SageMaker
 ```
 
 ### Key Components
 
-- **Data Lake Layers:**
-  - **Bronze:** Raw data ingestion
-  - **Silver:** Cleaned and transformed data
-  - **Gold:** Aggregated features for analysis
+#### Data Lake Layers (Medallion Architecture)
+- **Bronze Layer:** Raw data ingestion from lab instruments and workflow systems
+- **Silver Layer:** Cleaned, validated, and transformed data after quality checks
+- **Gold Layer:** Aggregated features and curated datasets ready for ML and analytics
 
-- **Event Orchestration:** AWS EventBridge for decoupling services
+#### Event Orchestration
+- **AWS EventBridge:** Decouples services and triggers workflows based on S3 events and custom rules
 
-- **Serverless Compute:** AWS Lambda functions for data processing and notifications
+#### Serverless Data Processing (Lambda Functions)
+- **Consolidate Dataset:** ETL pipeline aggregating raw data from Bronze to Silver
+- **Generate Datasets:** Triggers dataset generation and feature engineering on schedule
+- **Run Inference:** Orchestrates model predictions on new data, triggers Flask API
+- **Send Risk Email:** Sends high-risk experiment alerts via SendGrid
+- **Dashboard Sync:** Synchronizes Gold layer data to dashboard updates
 
-- **ML API:** Flask-based REST API for model inference
+#### ML Inference Layer
+- **Flask API (EC2 Docker):** RESTful API for real-time risk predictions
+- **XGBoost Model:** Primary model achieving 98.1% ROC-AUC
+- **Model Preprocessor:** Standardized feature engineering and transformation
 
-- **Model Governance:** MLflow for experiment tracking and model registry
+#### Model Training Infrastructure
+- **SageMaker Training:** Containerized training environment for model retraining
+- **Training Script (retraining.py):** Orchestrates model retraining with latest data
+- **Drift Detection:** Monitors data and model performance drift
 
-- **Dashboard:** Streamlit application with embedded Tableau for visualization
+#### ML Governance & Tracking
+- **MLflow Tracking Server:** Experiment tracking and artifact management
+- **RDS SQL Server:** Database for MLflow tracking metadata
+- **S3 Artifact Storage:** Stores models, preprocessors, and training artifacts
+
+#### Notifications & Monitoring
+- **SendGrid Email Service:** Delivers alerts for high-risk experiments and drift notifications
+
+#### Visualization & Analytics
+- **Streamlit Dashboard:** Interactive web application for monitoring and analytics
+- **Embedded Tableau:** Advanced analytics and business intelligence visualizations
+- **Elastic Beanstalk:** Managed hosting for dashboard applications
+
+#### CI/CD & DevOps
+- **GitHub Actions:** Automated testing, building, and deployment workflows
+- **ECR Repositories:** Docker image registry for containerized services
 
 ## Data Pipeline
 
