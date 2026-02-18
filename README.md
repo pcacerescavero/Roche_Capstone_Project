@@ -29,7 +29,7 @@ This project implements an end-to-end MLOps pipeline for tracking experiments at
 
 - **Data Ingestion:** Automated collection from lab instruments and workflow systems
 - **Data Processing:** Multi-layer data lake architecture (Bronze, Silver, Gold) with event-driven ETL
-- **Risk Prediction:** XGBoost machine learning model predicting experiment delays with 98.1% ROC-AUC
+- **Risk Prediction:** LightGBM final model for experiment delay prediction (holdout ROC-AUC 0.977, PR-AUC 0.94)
 - **Real-time Monitoring:** Event-driven architecture via AWS EventBridge for continuous risk assessment
 - **Automated Alerts:** Email notifications via SendGrid for high-risk experiments
 - **Interactive Dashboard:** Streamlit application with embedded Tableau for experiment monitoring
@@ -71,7 +71,7 @@ The system helps laboratory managers:
 │   ├── helpers.py
 │   └── figures/                        # EDA visualizations and summaries
 ├── 05-Experiment/                      # Machine learning experiments
-│   ├── ML Final Model.ipynb            # Finalized XGBoost model
+│   ├── ML Final Model.ipynb            # Finalized LightGBM model
 │   ├── ML Model I.ipynb
 │   ├── ML Model II.ipynb
 │   ├── ML Model III.ipynb
@@ -220,7 +220,7 @@ flowchart TB
             InferenceLambda["Lambda:<br/>Run Inference<br/>Trigger"]
             FlaskAPI["Flask API<br/>on EC2 Docker<br/>REST Endpoints"]
             Preprocessor["Model<br/>Preprocessor"]
-            XGBoostModel["XGBoost<br/>Model<br/>0.981 ROC-AUC"]
+            Model["LightGBM<br/>Final Model<br/>ROC-AUC 0.977 (holdout)"]
         end
 
         subgraph Training["🚀 Training Infrastructure"]
@@ -265,9 +265,9 @@ flowchart TB
     EventBridge -->|Invoke| InferenceLambda
     InferenceLambda -->|Call API| FlaskAPI
     Models -->|Load| Preprocessor
-    Models -->|Load| XGBoostModel
+    Models -->|Load| Model
     Preprocessor -->|Transform| FlaskAPI
-    FlaskAPI -->|Predict| XGBoostModel
+    FlaskAPI -->|Predict| Model
     FlaskAPI -->|Store Predictions| Gold
 
     %% Drift & Retraining
@@ -323,7 +323,7 @@ flowchart TB
 
 #### ML Inference Layer
 - **Flask API (EC2 Docker):** RESTful API for real-time risk predictions
-- **XGBoost Model:** Primary model achieving 98.1% ROC-AUC
+- **Final Model (LightGBM):** Selected production model (holdout ROC-AUC 0.977, PR-AUC 0.94)
 - **Model Preprocessor:** Standardized feature engineering and transformation
 
 #### Model Training Infrastructure
@@ -386,9 +386,22 @@ Predict the operational risk score for experiments, indicating likelihood of del
 - Queue congestion pattern identification
 
 #### Model Selection
-- XGBoost for primary risk prediction
-- LightGBM for alternative modeling
+- LightGBM for primary risk prediction (final selection)
+- XGBoost as an alternative gradient-boosting model
 - Ensemble methods for improved accuracy
+
+#### Business Perspective — Why LightGBM
+
+From a business and operational point of view we selected LightGBM as the production model because it best satisfies Roche's objectives of minimizing operational cost while remaining deployable and maintainable:
+
+- **Cost-aware decisioning:** LightGBM yielded the lowest expected operational misclassification cost at the optimized decision threshold, which directly translates to fewer missed risky experiments and lower overall operational losses.
+- **High recall for risk detection:** The model delivers strong recall on the risky class (reducing missed alerts), which aligns with the business priority of proactively catching at-risk experiments.
+- **Stable, well-calibrated probabilities:** Acceptable calibration and stable probability estimates make thresholds reliable for operational workflows and escalation playbooks.
+- **Production efficiency & lower infra cost:** Faster training and inference with lower memory footprint reduces compute and hosting costs (important for SageMaker jobs, EC2 containers, and Lambda-based orchestration).
+- **Operational flexibility:** The model adapts well to cost-sensitive threshold tuning, enabling product owners to change FP/FN trade-offs without retraining.
+- **Explainability & governance:** LightGBM integrates well with SHAP and MLflow for explainability and audit trails, supporting regulatory and stakeholder review.
+
+Together, these business-aligned attributes—cost minimization, high-risk recall, operational efficiency, and explainability—make LightGBM the preferred production choice for Roche's experiment risk pipeline.
 
 #### Feature Engineering
 - Temporal aggregations
@@ -416,7 +429,7 @@ Predict the operational risk score for experiments, indicating likelihood of del
 The `07-Deliverables` folder contains:
 
 - **ML Final Model.ipynb:** Complete final model implementation with:
-  - XGBoost model trained and optimized on full dataset
+    - LightGBM model trained and optimized on full dataset (final production model)
   - Feature importance analysis and visualization
   - Model evaluation metrics and performance analysis
   - Predictions with interpreted risk scores
@@ -615,9 +628,9 @@ docker build -t experiment-api:latest 06-Deployment/Inference_API/
 docker run -p 5000:5000 experiment-api:latest
 ```
 
-## Recent Updates (February 18, 2026)
+- ## Recent Updates (February 18, 2026)
 
-- ✅ Finalized ML model with XGBoost achieving 0.981 ROC-AUC on test data
+- ✅ Finalized ML model with LightGBM (holdout ROC-AUC: 0.977, PR-AUC: 0.94, Recall: 0.911)
 - ✅ Completed comprehensive EDA across all data sources (workflow, telemetry, reagent, queue)
 - ✅ Implemented SageMaker Training Image for automated model retraining
 - ✅ Enhanced Lambda functions for complete ETL pipeline
