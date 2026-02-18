@@ -162,7 +162,6 @@ def process():
 
         if drift_detected or not model_key or not prep_key:
             logging.warning("Drift detected or missing model — retraining")
-            #retrain_model_on_dataframe(open_df)
             retrained = True
 
             if drift_report:
