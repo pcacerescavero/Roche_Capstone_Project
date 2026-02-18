@@ -10,6 +10,10 @@ lightgbm
 flask
 mlflow
 
+# Visualization
+matplotlib
+seaborn
+
 # Web Scraping
 requests
 beautifulsoup4
@@ -21,3 +25,6 @@ boto3
 pyodbc
 pymysql
 sqlalchemy
+
+# Email
+sendgrid

@@ -210,7 +210,7 @@ def retrain():
 
         sagemaker = boto3.client("sagemaker", region_name=REGION)
 
-        training_job_name = f"experiment-risk-{int(datetime.now().timestamp())}"
+        training_job_name = f"lab-experiment-risk-{int(datetime.now().timestamp())}"
 
         sagemaker.create_training_job(
             TrainingJobName=training_job_name,
