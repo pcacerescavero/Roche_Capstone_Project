@@ -3,9 +3,10 @@ name: Deploy SageMaker Training Image
 on:
   push:
     branches:
-      - main
+      - master
     paths:
       - "06-Deployment/Sagemaker_Training_Image/**"
+      - '.github/workflows/deploy_sagemaker_training.yml'
 
 env:
   AWS_REGION: ${{ secrets.AWS_REGION }}
