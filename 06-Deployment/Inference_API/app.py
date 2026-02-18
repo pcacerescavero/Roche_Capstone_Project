@@ -219,7 +219,8 @@ def retrain():
             RoleArn=SAGEMAKER_EXECUTION_ROLE,
             AlgorithmSpecification={
                 "TrainingImage": SAGEMAKER_IMAGE,
-                "TrainingInputMode": "File"
+                "TrainingInputMode": "File",
+                "ContainerEntrypoint": ["python", "/opt/ml/code/retraining.py"]
             },
             InputDataConfig=[
                 {
