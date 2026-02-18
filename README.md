@@ -549,11 +549,11 @@ Explore data patterns across different data sources:
 
 ```bash
 cd 04-EDA
-jupyter notebook EDA_workflow.ipynb      # Workflow log analysis
-jupyter notebook EDA_telemetry.ipynb     # Instrument telemetry analysis
-jupyter notebook EDA_reagent.ipynb       # Reagent usage patterns
-jupyter notebook EDA_queue.ipynb         # Queue congestion analysis
-jupyter notebook EDA_processed_file.ipynb # Final processed feature analysis
+jupyter notebook EDA_workflow.ipynb        # Workflow log analysis
+jupyter notebook EDA_telemetry.ipynb       # Instrument telemetry analysis
+jupyter notebook EDA_reagent.ipynb         # Reagent usage patterns
+jupyter notebook EDA_queue.ipynb           # Queue congestion analysis
+jupyter notebook EDA_processed_file.ipynb  # Final processed feature analysis
 ```
 
 ### Model Experimentation and Training
