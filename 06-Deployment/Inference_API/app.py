@@ -214,34 +214,27 @@ def retrain():
 
         sagemaker.create_training_job(
             TrainingJobName=training_job_name,
+            RoleArn=os.getenv("SAGEMAKER_EXECUTION_ROLE"),
             AlgorithmSpecification={
-                "TrainingImage": SAGEMAKER_IMAGE,
+                "TrainingImage": os.getenv("SAGEMAKER_TRAINING_IMAGE"),
                 "TrainingInputMode": "File"
             },
-            RoleArn=SAGEMAKER_EXECUTION_ROLE,
-            InputDataConfig=[
-                {
-                    "ChannelName": "train",
-                    "DataSource": {
-                        "S3DataSource": {
-                            "S3DataType": "S3Prefix",
-                            "S3Uri": f"s3://{S3_BUCKET}/{archive_key}",
-                            "S3DataDistributionType": "FullyReplicated"
-                        }
-                    }
-                }
-            ],
-            OutputDataConfig={
-                # Artifacts folder (separate from versioned models)
-                "S3OutputPath": f"s3://{S3_BUCKET}/{ML_MODELS_PREFIX}/artifacts/"
-            },
+            InputDataConfig=[...],
+            OutputDataConfig={...},
             ResourceConfig={
-                "InstanceType": "ml.m5.xlarge",
+                "InstanceType": "ml.m5.large",
                 "InstanceCount": 1,
-                "VolumeSizeInGB": 30
+                "VolumeSizeInGB": 10
             },
-            StoppingCondition={
-                "MaxRuntimeInSeconds": 7200
+            StoppingCondition={"MaxRuntimeInSeconds": 3600},
+            Environment={
+                "AWS_S3_BUCKET_NAME": os.getenv("AWS_S3_BUCKET_NAME"),
+                "AWS_S3_ML_FOLDER": os.getenv("AWS_S3_ML_FOLDER"),
+                "AWS_S3_MLFLOW_ARTIFACTS_PREFIX": os.getenv("AWS_S3_MLFLOW_ARTIFACTS_PREFIX"),
+                "AWS_S3_GOLD_LAYER": os.getenv("AWS_S3_GOLD_LAYER"),
+                "AWS_S3_GOLD_VARIABLE_IMPORTANCE": os.getenv("AWS_S3_GOLD_VARIABLE_IMPORTANCE"),
+                "MLFLOW_TRACKING_URI": os.getenv("MLFLOW_TRACKING_URI"),
+                "MLFLOW_EXPERIMENT_NAME": os.getenv("MLFLOW_EXPERIMENT_NAME"),
             }
         )
 
