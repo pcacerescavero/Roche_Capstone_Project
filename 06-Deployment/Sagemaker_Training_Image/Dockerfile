@@ -55,4 +55,4 @@ COPY retraining.py .
 # -------------------------------------------------------
 ENV SAGEMAKER_PROGRAM=retraining.py
 
-ENTRYPOINT ["python", "retraining.py"]
+CMD ["python", "/opt/ml/code/retraining.py"]
