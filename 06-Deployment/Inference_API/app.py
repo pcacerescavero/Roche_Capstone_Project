@@ -7,6 +7,7 @@ import re
 from datetime import datetime
 import boto3
 import logging
+import json
 
 from inference import run_inference_on_dataframe
 from retraining import retrain_model_on_dataframe
@@ -214,6 +215,21 @@ def retrain():
 
         bucket = S3_BUCKET
 
+        manifest_key = f"ml/manifests/{training_job_name}.manifest"
+
+        manifest_content = [
+            {
+                "prefix": f"s3://{bucket}/",
+                "relative_path": archive_key
+            }
+        ]
+
+        s3.put_object(
+            Bucket=bucket,
+            Key=manifest_key,
+            Body=json.dumps(manifest_content),
+        )
+
         sagemaker.create_training_job(
             TrainingJobName=training_job_name,
             RoleArn=SAGEMAKER_EXECUTION_ROLE,
@@ -227,8 +243,8 @@ def retrain():
                     "ChannelName": "train",
                     "DataSource": {
                         "S3DataSource": {
-                            "S3DataType": "S3Prefix",
-                            "S3Uri": f"s3://{bucket}/{archive_key}",
+                            "S3DataType": "ManifestFile",
+                            "S3Uri": f"s3://{bucket}/{manifest_key}",
                             "S3DataDistributionType": "FullyReplicated"
                         }
                     }
