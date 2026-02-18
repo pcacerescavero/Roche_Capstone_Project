@@ -1,0 +1,23 @@
+# Data Manipulation
+numpy
+pandas
+
+# Machine Learning
+scikit-learn
+lightgbm
+
+# Model Deployment and Tracking
+flask
+mlflow
+
+# Web Scraping
+requests
+beautifulsoup4
+retry_requests
+requests_cache
+
+# Database
+boto3
+pyodbc
+pymysql
+sqlalchemy

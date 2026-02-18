@@ -35,6 +35,9 @@ GOLD_PREDICTIONS_FOLDER = os.getenv("AWS_S3_GOLD_LAYER_PREDICTIONS")
 
 ML_MODELS_PREFIX = os.getenv("AWS_S3_ML_FOLDER")
 
+SAGEMAKER_IMAGE = os.getenv("AWS_SAGEMAKER_TRAINING_IMAGE")
+SAGEMAKER_EXECUTION_ROLE = os.getenv("AWS_SAGEMAKER_EXECUTION_ROLE")
+
 s3 = boto3.client("s3")
 
 # --------------------------------------------------
@@ -206,13 +209,47 @@ def retrain():
     try:
         logging.info(f"Retraining triggered for: {archive_key}")
 
-        retraining_df = load_parquet_from_s3(archive_key)
+        sagemaker = boto3.client("sagemaker")
 
-        retrain_model_on_dataframe(retraining_df)
+        training_job_name = f"experiment-risk-{int(datetime.now().timestamp())}"
+
+        sagemaker.create_training_job(
+            TrainingJobName=training_job_name,
+            AlgorithmSpecification={
+                "TrainingImage": SAGEMAKER_IMAGE,
+                "TrainingInputMode": "File"
+            },
+            RoleArn=SAGEMAKER_EXECUTION_ROLE,
+            InputDataConfig=[
+                {
+                    "ChannelName": "train",
+                    "DataSource": {
+                        "S3DataSource": {
+                            "S3DataType": "S3Object",
+                            "S3Uri": f"s3://{S3_BUCKET}/{archive_key}",
+                            "S3DataDistributionType": "FullyReplicated"
+                        }
+                    }
+                }
+            ],
+            OutputDataConfig={
+                # Artifacts folder (separate from versioned models)
+                "S3OutputPath": f"s3://{S3_BUCKET}/{ML_MODELS_PREFIX}/artifacts/"
+            },
+            ResourceConfig={
+                "InstanceType": "ml.m5.xlarge",
+                "InstanceCount": 1,
+                "VolumeSizeInGB": 30
+            },
+            StoppingCondition={
+                "MaxRuntimeInSeconds": 7200
+            }
+        )
 
         return jsonify({
             "status": "success",
-            "message": "Model retrained successfully"
+            "message": "SageMaker retraining job started",
+            "training_job_name": training_job_name
         }), 200
 
     except Exception as e:

@@ -411,3 +411,27 @@ def retrain_model_on_dataframe(df: pd.DataFrame):
         mlflow.set_tag("preprocessor_s3_key", f"{PREPROCESSORS_PREFIX}/{prep_name}")
 
         logging.info("Retraining completed and logged to MLflow")
+
+if __name__ == "__main__":
+
+    logging.info("Running retraining inside SageMaker")
+
+    train_path = os.environ.get("SM_CHANNEL_TRAIN")
+
+    if not train_path:
+        raise RuntimeError("SM_CHANNEL_TRAIN not found — not running in SageMaker?")
+
+    # If S3Object was used, train_path is a directory containing the file
+    files = os.listdir(train_path)
+    if not files:
+        raise RuntimeError("No training file found in SM_CHANNEL_TRAIN")
+
+    training_file = os.path.join(train_path, files[0])
+
+    logging.info(f"Loading training data from: {training_file}")
+
+    df = pd.read_parquet(training_file)
+
+    retrain_model_on_dataframe(df)
+
+    logging.info("SageMaker retraining completed")       
