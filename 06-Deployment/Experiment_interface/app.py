@@ -106,6 +106,37 @@ def clean_column_names(df: pd.DataFrame):
     )
     return df
 
+@st.cache_data(ttl=120)
+def get_recent_runs(experiment_name: str, limit: int = 5):
+
+    experiment = mlflow_client.get_experiment_by_name(experiment_name)
+    if experiment is None:
+        return None
+
+    runs = mlflow_client.search_runs(
+        experiment_ids=[experiment.experiment_id],
+        order_by=["attributes.start_time DESC"],
+        max_results=limit
+    )
+
+    if not runs:
+        return None
+
+    rows = []
+
+    for run in runs:
+        row = {
+            "Run ID": run.info.run_id,
+            "Start Time": pd.to_datetime(run.info.start_time, unit="ms"),
+        }
+
+        # Add metrics dynamically
+        for k, v in run.data.metrics.items():
+            row[k] = v
+
+        rows.append(row)
+
+    return pd.DataFrame(rows)
 
 last_updated, df = load_dataset()
 df_pd = clean_column_names(df.to_pandas())
@@ -495,19 +526,29 @@ if experiments:
                 )
 
         # --- Full Metrics Chart ---
-        metrics_df = pd.DataFrame(
-            list(metrics.items()),
-            columns=["Metric", "Value"]
+        run_limit = st.selectbox(
+            "Number of Recent Runs to Display",
+            [5, 10],
+            index=0
         )
 
-        fig_metrics = px.bar(
-            metrics_df,
-            x="Metric",
-            y="Value",
-            title=f"Latest Run Metrics — {selected_experiment}"
-        )
+        recent_runs_df = get_recent_runs(selected_experiment, run_limit)
 
-        st.plotly_chart(fig_metrics, use_container_width=True)
+        if recent_runs_df is not None:
+
+            # Sort newest first
+            recent_runs_df = recent_runs_df.sort_values(
+                "Start Time",
+                ascending=False
+            )
+
+            st.dataframe(
+                recent_runs_df,
+                use_container_width=True
+            )
+
+        else:
+            st.warning("No runs found for this experiment.")
 
         with st.expander("🔎 Run Parameters & Metadata"):
             st.write(
