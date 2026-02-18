@@ -1,8 +1,24 @@
-FROM 763104351884.dkr.ecr.us-east-1.amazonaws.com/sklearn-training:1.2-1-cpu-py3
+FROM python:3.12-slim
 
-COPY requirements.txt /tmp/
-RUN pip install --no-cache-dir -r /tmp/requirements.txt
+WORKDIR /opt/ml/code
 
-COPY retraining.py /opt/ml/code/retraining.py
+# Install system dependencies
+RUN apt-get update && apt-get install -y \
+    build-essential \
+    gcc \
+    g++ \
+    && rm -rf /var/lib/apt/lists/*
 
+# Copy requirements
+COPY requirements.txt .
+
+# Install Python dependencies
+RUN pip install --no-cache-dir -r requirements.txt
+
+# Copy training script
+COPY retraining.py .
+
+# SageMaker entrypoint
 ENV SAGEMAKER_PROGRAM retraining.py
+
+ENTRYPOINT ["python", "retraining.py"]
