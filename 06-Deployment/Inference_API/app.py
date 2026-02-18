@@ -209,26 +209,32 @@ def retrain():
         logging.info(f"Retraining triggered for: {archive_key}")
 
         sagemaker = boto3.client("sagemaker", region_name=REGION)
+        s3 = boto3.client("s3")
 
         training_job_name = f"lab-experiment-risk-{int(datetime.now().timestamp())}"
-
         bucket = S3_BUCKET
 
+        # --------------------------------------------------
+        # Create proper SageMaker training manifest (JSON lines)
+        # --------------------------------------------------
         manifest_key = f"ml/manifests/{training_job_name}.manifest"
 
-        manifest_content = [
-            {
-                "prefix": f"s3://{bucket}/",
-                "relative_path": archive_key
-            }
-        ]
+        manifest_line = json.dumps({
+            "source": f"s3://{bucket}/{archive_key}"
+        })
 
         s3.put_object(
             Bucket=bucket,
             Key=manifest_key,
-            Body=json.dumps(manifest_content),
+            Body=manifest_line + "\n",  # must be newline terminated
+            ContentType="application/json"
         )
 
+        logging.info(f"Manifest created at s3://{bucket}/{manifest_key}")
+
+        # --------------------------------------------------
+        # Create SageMaker training job
+        # --------------------------------------------------
         sagemaker.create_training_job(
             TrainingJobName=training_job_name,
             RoleArn=SAGEMAKER_EXECUTION_ROLE,
@@ -245,7 +251,8 @@ def retrain():
                             "S3Uri": f"s3://{bucket}/{manifest_key}",
                             "S3DataDistributionType": "FullyReplicated"
                         }
-                    }
+                    },
+                    "InputMode": "File"
                 }
             ],
             OutputDataConfig={
@@ -269,6 +276,8 @@ def retrain():
                 "MLFLOW_EXPERIMENT_NAME": os.getenv("MLFLOW_EXPERIMENT_NAME"),
             }
         )
+
+        logging.info(f"SageMaker training job started: {training_job_name}")
 
         return jsonify({
             "status": "success",
