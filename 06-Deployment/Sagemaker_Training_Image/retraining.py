@@ -416,15 +416,16 @@ if __name__ == "__main__":
 
     logging.info("Running retraining inside SageMaker")
 
-    train_path = os.environ.get("SM_CHANNEL_TRAIN")
+    train_path = "/opt/ml/input/data/train"
 
-    if not train_path:
-        raise RuntimeError("SM_CHANNEL_TRAIN not found — not running in SageMaker?")
+    # Check that SageMaker actually mounted the channel
+    if not os.path.exists(train_path):
+        raise RuntimeError(f"{train_path} not found — SageMaker channel not mounted")
 
-    # If S3Object was used, train_path is a directory containing the file
     files = os.listdir(train_path)
+
     if not files:
-        raise RuntimeError("No training file found in SM_CHANNEL_TRAIN")
+        raise RuntimeError("No training file found in train channel")
 
     training_file = os.path.join(train_path, files[0])
 
@@ -434,4 +435,4 @@ if __name__ == "__main__":
 
     retrain_model_on_dataframe(df)
 
-    logging.info("SageMaker retraining completed")       
+    logging.info("SageMaker retraining completed")
