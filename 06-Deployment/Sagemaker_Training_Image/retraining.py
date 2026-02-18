@@ -422,12 +422,14 @@ if __name__ == "__main__":
     if not os.path.exists(train_path):
         raise RuntimeError(f"{train_path} not found — SageMaker channel not mounted")
 
-    files = os.listdir(train_path)
+    files = [f for f in os.listdir(train_path) if f.endswith(".parquet")]
 
     if not files:
         raise RuntimeError("No training file found in train channel")
-
-    training_file = os.path.join(train_path, files[0])
+    
+    # Pick latest by filename date
+    latest_file = sorted(files)[-1]
+    training_file = os.path.join(train_path, latest_file)
 
     logging.info(f"Loading training data from: {training_file}")
 

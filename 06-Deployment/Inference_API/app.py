@@ -34,6 +34,7 @@ GOLD_FOLDER = os.getenv("AWS_S3_GOLD_LAYER")
 GOLD_PREDICTIONS_FOLDER = os.getenv("AWS_S3_GOLD_LAYER_PREDICTIONS")
 
 ML_MODELS_PREFIX = os.getenv("AWS_S3_ML_FOLDER")
+ML_ARTIFACTS_FOLDER = os.getenv("AWS_S3_MLFLOW_ARTIFACTS_PREFIX")
 
 SAGEMAKER_IMAGE = os.getenv("AWS_SAGEMAKER_TRAINING_IMAGE")
 SAGEMAKER_EXECUTION_ROLE = os.getenv("AWS_SAGEMAKER_EXECUTION_ROLE")
@@ -212,7 +213,6 @@ def retrain():
         s3 = boto3.client("s3")
 
         training_job_name = f"lab-experiment-risk-{int(datetime.now().timestamp())}"
-        bucket = S3_BUCKET
 
         # --------------------------------------------------
         # Create proper SageMaker training manifest (JSON lines)
@@ -220,17 +220,17 @@ def retrain():
         manifest_key = f"ml/manifests/{training_job_name}.manifest"
 
         manifest_line = json.dumps({
-            "source": f"s3://{bucket}/{archive_key}"
+            "source": f"s3://{S3_BUCKET}/{archive_key}"
         })
 
         s3.put_object(
-            Bucket=bucket,
+            Bucket=S3_BUCKET,
             Key=manifest_key,
             Body=manifest_line + "\n",  # must be newline terminated
             ContentType="application/json"
         )
 
-        logging.info(f"Manifest created at s3://{bucket}/{manifest_key}")
+        logging.info(f"Manifest created at s3://{S3_BUCKET}/{manifest_key}")
 
         # --------------------------------------------------
         # Create SageMaker training job
@@ -247,8 +247,8 @@ def retrain():
                     "ChannelName": "train",
                     "DataSource": {
                         "S3DataSource": {
-                            "S3DataType": "ManifestFile",
-                            "S3Uri": f"s3://{bucket}/{manifest_key}",
+                            "S3DataType": "S3Prefix",
+                            "S3Uri": f"s3://{S3_BUCKET}/{ARCHIVE_PREFIX}/",
                             "S3DataDistributionType": "FullyReplicated"
                         }
                     },
@@ -256,7 +256,7 @@ def retrain():
                 }
             ],
             OutputDataConfig={
-                "S3OutputPath": f"s3://{bucket}/ml/artifacts/"
+                "S3OutputPath": f"s3://{S3_BUCKET}/{ML_MODELS_PREFIX}/{ML_ARTIFACTS_FOLDER}/"
             },
             ResourceConfig={
                 "InstanceType": "ml.m5.large",
