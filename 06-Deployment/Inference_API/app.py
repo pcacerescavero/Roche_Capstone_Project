@@ -23,7 +23,7 @@ app = Flask(__name__)
 # Environment variables
 # --------------------------------------------------
 S3_BUCKET = os.getenv("AWS_S3_BUCKET_NAME")
-
+REGION = os.getenv("AWS_REGION")
 SILVER_FOLDER = os.getenv("AWS_S3_SILVER_LAYER")
 SILVER_DATA_FOLDER = os.getenv("AWS_S3_SILVER_LAYER_DATA_FOLDER")
 SILVER_PREFIX = SILVER_FOLDER + "/" + SILVER_DATA_FOLDER
@@ -208,7 +208,7 @@ def retrain():
     try:
         logging.info(f"Retraining triggered for: {archive_key}")
 
-        sagemaker = boto3.client("sagemaker")
+        sagemaker = boto3.client("sagemaker", region_name=REGION)
 
         training_job_name = f"experiment-risk-{int(datetime.now().timestamp())}"
 
