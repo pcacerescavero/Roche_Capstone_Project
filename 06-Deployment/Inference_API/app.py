@@ -224,7 +224,7 @@ def retrain():
                     "ChannelName": "train",
                     "DataSource": {
                         "S3DataSource": {
-                            "S3DataType": "S3Object",
+                            "S3DataType": "S3Prefix",
                             "S3Uri": f"s3://{S3_BUCKET}/{archive_key}",
                             "S3DataDistributionType": "FullyReplicated"
                         }
