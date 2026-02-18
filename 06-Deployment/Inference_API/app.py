@@ -10,7 +10,6 @@ import logging
 import json
 
 from inference import run_inference_on_dataframe
-from retraining import retrain_model_on_dataframe
 from detect_drift import detect_drift
 from send_retraining_alert import send_retraining_alert
 
@@ -235,8 +234,7 @@ def retrain():
             RoleArn=SAGEMAKER_EXECUTION_ROLE,
             AlgorithmSpecification={
                 "TrainingImage": SAGEMAKER_IMAGE,
-                "TrainingInputMode": "File",
-                "ContainerEntrypoint": ["python", "/opt/ml/code/retraining.py"]
+                "TrainingInputMode": "File"
             },
             InputDataConfig=[
                 {

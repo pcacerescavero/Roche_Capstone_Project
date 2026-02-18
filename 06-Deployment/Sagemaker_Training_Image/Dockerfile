@@ -54,3 +54,7 @@ COPY retraining.py .
 # SageMaker entrypoint
 # -------------------------------------------------------
 ENV SAGEMAKER_PROGRAM=retraining.py
+
+# Expose SageMaker "train" contract
+RUN printf '#!/bin/bash\npython /opt/ml/code/retraining.py\n' > /usr/local/bin/train \
+    && chmod +x /usr/local/bin/train
