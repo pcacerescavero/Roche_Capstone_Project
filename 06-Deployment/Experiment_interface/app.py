@@ -45,6 +45,7 @@ PREFIX = f"{GOLD_LAYER}/{DASHBOARD_FOLDER}/"
 # MLFlow Configuration
 # --------------------------------------------------
 MLFLOW_TRACKING_URI = os.environ.get("MLFLOW_TRACKING_URI")
+MLFLOW_EXPERIMENT_NAME = os.environ.get("MLFLOW_EXPERIMENT_NAME")
 
 mlflow.set_tracking_uri(MLFLOW_TRACKING_URI)
 mlflow_client = MlflowClient()
@@ -463,9 +464,16 @@ experiments = get_all_experiments()
 
 if experiments:
 
+    # Determine default index
+    default_index = 0
+
+    if MLFLOW_EXPERIMENT_NAME and MLFLOW_EXPERIMENT_NAME in experiments:
+        default_index = experiments.index(MLFLOW_EXPERIMENT_NAME)
+
     selected_experiment = st.selectbox(
         "Select MLflow Experiment",
-        experiments
+        experiments,
+        index=default_index
     )
 
     model_data = get_latest_run_for_experiment(selected_experiment)
@@ -496,14 +504,16 @@ if experiments:
             metrics_df,
             x="Metric",
             y="Value",
-            title="Latest Run Metrics"
+            title=f"Latest Run Metrics — {selected_experiment}"
         )
 
         st.plotly_chart(fig_metrics, use_container_width=True)
 
-        # --- Parameters + Metadata ---
         with st.expander("🔎 Run Parameters & Metadata"):
-            st.write("Start Time:", pd.to_datetime(model_data["start_time"], unit="ms"))
+            st.write(
+                "Start Time:",
+                pd.to_datetime(model_data["start_time"], unit="ms")
+            )
             st.json(model_data["params"])
 
     else:

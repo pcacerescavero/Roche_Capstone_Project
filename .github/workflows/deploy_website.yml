@@ -102,4 +102,5 @@ jobs:
             AWS_S3_BUCKET_NAME=${{ secrets.AWS_S3_BUCKET_NAME }} \
             AWS_S3_GOLD_LAYER=${{ secrets.AWS_S3_GOLD_LAYER }} \
             AWS_S3_GOLD_LAYER_DASHBOARD_DATA=${{ secrets.AWS_S3_GOLD_LAYER_DASHBOARD_DATA }} \
-            MLFLOW_TRACKING_URI=${{ secrets.MLFLOW_TRACKING_URI }}
+            MLFLOW_TRACKING_URI=${{ secrets.MLFLOW_TRACKING_URI }} \
+            MLFLOW_EXPERIMENT_NAME=${{ secrets.MLFLOW_EXPERIMENT_NAME }}
