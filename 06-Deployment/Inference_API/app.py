@@ -212,21 +212,38 @@ def retrain():
 
         training_job_name = f"lab-experiment-risk-{int(datetime.now().timestamp())}"
 
+        bucket = S3_BUCKET
+
         sagemaker.create_training_job(
             TrainingJobName=training_job_name,
-            RoleArn=os.getenv("SAGEMAKER_EXECUTION_ROLE"),
+            RoleArn=SAGEMAKER_EXECUTION_ROLE,
             AlgorithmSpecification={
-                "TrainingImage": os.getenv("SAGEMAKER_TRAINING_IMAGE"),
+                "TrainingImage": SAGEMAKER_IMAGE,
                 "TrainingInputMode": "File"
             },
-            InputDataConfig=[...],
-            OutputDataConfig={...},
+            InputDataConfig=[
+                {
+                    "ChannelName": "train",
+                    "DataSource": {
+                        "S3DataSource": {
+                            "S3DataType": "S3Prefix",
+                            "S3Uri": f"s3://{bucket}/{archive_key}",
+                            "S3DataDistributionType": "FullyReplicated"
+                        }
+                    }
+                }
+            ],
+            OutputDataConfig={
+                "S3OutputPath": f"s3://{bucket}/ml/artifacts/"
+            },
             ResourceConfig={
                 "InstanceType": "ml.m5.large",
                 "InstanceCount": 1,
                 "VolumeSizeInGB": 10
             },
-            StoppingCondition={"MaxRuntimeInSeconds": 3600},
+            StoppingCondition={
+                "MaxRuntimeInSeconds": 3600
+            },
             Environment={
                 "AWS_S3_BUCKET_NAME": os.getenv("AWS_S3_BUCKET_NAME"),
                 "AWS_S3_ML_FOLDER": os.getenv("AWS_S3_ML_FOLDER"),
