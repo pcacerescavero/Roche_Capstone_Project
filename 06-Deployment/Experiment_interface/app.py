@@ -1,9 +1,11 @@
 import os
 import boto3
+import mlflow
 import polars as pl
 import pandas as pd
 import streamlit as st
 import plotly.express as px
+from mlflow.tracking import MlflowClient
 
 # --------------------------------------------------
 # Page Configuration
@@ -40,6 +42,14 @@ DASHBOARD_FOLDER = os.environ["AWS_S3_GOLD_LAYER_DASHBOARD_DATA"]
 PREFIX = f"{GOLD_LAYER}/{DASHBOARD_FOLDER}/"
 
 # --------------------------------------------------
+# MLFlow Configuration
+# --------------------------------------------------
+MLFLOW_TRACKING_URI = os.environ.get("MLFLOW_TRACKING_URI")
+
+mlflow.set_tracking_uri(MLFLOW_TRACKING_URI)
+mlflow_client = MlflowClient()
+
+# --------------------------------------------------
 # Load Dataset
 # --------------------------------------------------
 @st.cache_data(ttl=300)
@@ -50,6 +60,39 @@ def load_dataset():
     metadata = s3.head_object(Bucket=BUCKET, Key=file_key)
     return metadata["LastModified"], df
 
+@st.cache_data(ttl=120)
+def get_all_experiments():
+    experiments = mlflow_client.search_experiments()
+    return sorted(
+        [exp.name for exp in experiments if exp.lifecycle_stage == "active"]
+    )
+
+
+@st.cache_data(ttl=120)
+def get_latest_run_for_experiment(experiment_name: str):
+
+    experiment = mlflow_client.get_experiment_by_name(experiment_name)
+
+    if experiment is None:
+        return None
+
+    runs = mlflow_client.search_runs(
+        experiment_ids=[experiment.experiment_id],
+        order_by=["attributes.start_time DESC"],
+        max_results=1
+    )
+
+    if not runs:
+        return None
+
+    run = runs[0]
+
+    return {
+        "run_id": run.info.run_id,
+        "metrics": run.data.metrics,
+        "params": run.data.params,
+        "start_time": run.info.start_time
+    }
 
 def clean_column_names(df: pd.DataFrame):
     df.columns = (
@@ -408,6 +451,66 @@ if len(filtered) > 0:
 
 else:
     st.info("No experiments match current filters.")
+
+# --------------------------------------------------
+# MLflow Model Performance Section
+# --------------------------------------------------
+
+st.divider()
+st.subheader("🤖 MLflow Experiment Tracking")
+
+experiments = get_all_experiments()
+
+if experiments:
+
+    selected_experiment = st.selectbox(
+        "Select MLflow Experiment",
+        experiments
+    )
+
+    model_data = get_latest_run_for_experiment(selected_experiment)
+
+    if model_data:
+
+        metrics = model_data["metrics"]
+
+        st.caption(f"Latest Run ID: {model_data['run_id']}")
+
+        # --- Metric Cards ---
+        metric_cols = st.columns(min(len(metrics), 4))
+
+        for i, (metric_name, metric_value) in enumerate(metrics.items()):
+            if i < 4:
+                metric_cols[i].metric(
+                    metric_name.replace("_", " ").title(),
+                    round(metric_value, 4)
+                )
+
+        # --- Full Metrics Chart ---
+        metrics_df = pd.DataFrame(
+            list(metrics.items()),
+            columns=["Metric", "Value"]
+        )
+
+        fig_metrics = px.bar(
+            metrics_df,
+            x="Metric",
+            y="Value",
+            title="Latest Run Metrics"
+        )
+
+        st.plotly_chart(fig_metrics, use_container_width=True)
+
+        # --- Parameters + Metadata ---
+        with st.expander("🔎 Run Parameters & Metadata"):
+            st.write("Start Time:", pd.to_datetime(model_data["start_time"], unit="ms"))
+            st.json(model_data["params"])
+
+    else:
+        st.warning("No runs found for this experiment.")
+
+else:
+    st.warning("No active MLflow experiments found.")
 
 # --------------------------------------------------
 # Footer
