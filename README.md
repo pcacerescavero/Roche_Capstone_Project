@@ -4,9 +4,9 @@
 
 **Author:** Roche - Group 1
 
-**Date:** February 16, 2026
+**Date:** February 18, 2026
 
-**Project Version:** 0.1.0
+**Project Version:** 0.2.0
 
 ## Table of Contents
 
@@ -28,13 +28,14 @@ This project implements an end-to-end MLOps pipeline for tracking experiments at
 ### Key Features
 
 - **Data Ingestion:** Automated collection from lab instruments and workflow systems
-- **Data Processing:** Multi-layer data lake architecture (Bronze, Silver, Gold)
-- **Risk Prediction:** Machine learning models to predict experiment delays
-- **Real-time Monitoring:** Event-driven architecture for continuous risk assessment
-- **Automated Alerts:** Email notifications for high-risk experiments
-- **Dashboard:** Interactive visualization of experiment status and risk metrics
-- **Model Governance:** MLflow tracking for model versioning and monitoring
-- **Drift Detection:** Continuous model performance monitoring with retraining triggers
+- **Data Processing:** Multi-layer data lake architecture (Bronze, Silver, Gold) with event-driven ETL
+- **Risk Prediction:** XGBoost machine learning model predicting experiment delays with 98.1% ROC-AUC
+- **Real-time Monitoring:** Event-driven architecture via AWS EventBridge for continuous risk assessment
+- **Automated Alerts:** Email notifications via SendGrid for high-risk experiments
+- **Interactive Dashboard:** Streamlit application with embedded Tableau for experiment monitoring
+- **Model Governance:** MLflow tracking for model versioning and artifact management
+- **Drift Detection:** Continuous model performance monitoring with automated retraining via SageMaker
+- **Model Training at Scale:** Dockerized SageMaker training infrastructure for automated model updates
 
 ### Business Value
 
@@ -47,10 +48,10 @@ The system helps laboratory managers:
 ## Project Structure
 
 ```
-├── 01-Documents/                 # Project documentation
-├── 02-Architecture/              # Architecture diagrams
+├── 01-Documents/                       # Project documentation
+├── 02-Architecture/                    # Architecture diagrams
 │   └── Roche_RFP_Architecture.drawio
-├── 03-Data/                      # Data generation and processing
+├── 03-Data/                            # Data generation and processing
 │   ├── 01_generate_workflow_logs.py
 │   ├── 02_generate_instrument_telemetry.py
 │   ├── 03_generate_reagent_logs.py
@@ -58,20 +59,55 @@ The system helps laboratory managers:
 │   ├── 05_dataset_generator.py
 │   ├── config.py
 │   ├── data_review.ipynb
-│   ├── Raw/                      # Raw generated data
-│   ├── Processed/                # Processed datasets
-│   └── EDA/                      # Exploratory data analysis
-├── 04-EDA/                       # Exploratory Data Analysis notebooks
-├── 05-Experiment/                # Machine learning experiments
-├── 06-Deployment/                # Production deployment code
+│   ├── Raw/                            # Raw generated data
+│   ├── Processed/                      # Processed datasets with feature importance
+│   └── Documents/
+├── 04-EDA/                             # Exploratory Data Analysis notebooks
+│   ├── EDA_processed_file.ipynb        # Analysis of processed features
+│   ├── EDA_workflow.ipynb
+│   ├── EDA_telemetry.ipynb
+│   ├── EDA_reagent.ipynb
+│   ├── EDA_queue.ipynb
+│   ├── helpers.py
+│   └── figures/                        # EDA visualizations and summaries
+├── 05-Experiment/                      # Machine learning experiments
+│   ├── ML Final Model.ipynb            # Finalized XGBoost model
+│   ├── ML Model I.ipynb
+│   ├── ML Model II.ipynb
+│   ├── ML Model III.ipynb
+│   ├── helpers.py
+│   └── ml_files/
+├── 06-Deployment/                      # Production deployment code
 │   ├── Docs/
-│   ├── Experiment_interface/
-│   ├── Inference_API/
-│   └── Lambda_functions/
-├── 07-Deliverables/              # Final deliverables
-├── pyproject.toml                # Project configuration
-├── requirements.txt              # Dependencies
-└── README.md                     # This file
+│   ├── Experiment_interface/           # Streamlit dashboard application
+│   │   ├── app.py
+│   │   ├── Dockerfile
+│   │   └── requirements.txt
+│   ├── Inference_API/                  # Flask ML API for real-time inference
+│   │   ├── app.py
+│   │   ├── detect_drift.py
+│   │   ├── inference.py
+│   │   ├── retraining.py
+│   │   ├── send_retraining_alert.py
+│   │   ├── Dockerfile
+│   │   └── requirements.txt
+│   ├── Lambda_functions/               # Serverless processing functions
+│   │   ├── template.yaml
+│   │   ├── consolidate_dataset/        # Data consolidation ETL
+│   │   ├── dashboard_data/             # Dashboard data synchronization
+│   │   ├── generate_datasets/          # Dataset generation triggers
+│   │   ├── run_inference/              # Inference orchestration
+│   │   └── send_email_alert/           # Risk alert notifications
+│   └── Sagemaker_Training_Image/       # Docker image for SageMaker training
+│       ├── Dockerfile
+│       ├── requirements.txt
+│       └── retraining.py
+├── 07-Deliverables/                    # Final project deliverables
+│   └── ML Final Model.ipynb            # Final trained model and results
+├── 00-Backups/                         # Previous versions and backups
+├── pyproject.toml                      # Project configuration
+├── requirements.txt                    # Dependencies
+└── README.md                           # This file
 ```
 
 ## Architecture
@@ -331,46 +367,86 @@ Predict the operational risk score for experiments, indicating likelihood of del
 
 - **Drift Detection:** Statistical tests for data drift
 - **Performance Monitoring:** Continuous evaluation metrics
-- **Automated Retraining:** Trigger-based model updates
+- **Automated Retraining:** Trigger-based model updates via SageMaker Training Image
+
+## Deliverables
+
+The `07-Deliverables` folder contains:
+
+- **ML Final Model.ipynb:** Complete final model implementation with:
+  - XGBoost model trained and optimized on full dataset
+  - Feature importance analysis and visualization
+  - Model evaluation metrics and performance analysis
+  - Predictions with interpreted risk scores
+  - Documentation of model decisions and trade-offs
 
 ## Deployment
 
 ### Infrastructure as Code
 
-- **AWS Services:** Lambda, EC2, S3, RDS, EventBridge, Elastic Beanstalk
-- **Containerization:** Docker for API and dashboard services
+- **AWS Services:** Lambda, EC2, S3, RDS, EventBridge, Elastic Beanstalk, SageMaker
+- **Containerization:** Docker for API, dashboard, and training services
 - **CI/CD:** GitHub Actions for automated deployment
 
 ### Production Components
 
-1. **Data Processing Lambdas:** Serverless ETL functions
-2. **Inference API:** RESTful service for real-time predictions
-3. **Dashboard:** Web application for monitoring and visualization
-4. **Notification System:** Email alerts for high-risk experiments
+#### 1. Data Processing (Lambda Functions)
+
+- **consolidate_dataset:** ETL pipeline to consolidate and transform raw data from Bronze to Silver layer
+- **generate_datasets:** Triggers dataset generation and feature engineering workflows
+- **run_inference:** Orchestrates model inference on processed data, stores predictions in Gold layer
+- **send_email_alert:** Sends alerts via SendGrid for high-risk experiments
+- **dashboard_data:** Synchronizes processed data for visualization in dashboards
+
+#### 2. ML API (Flask on EC2)
+
+RESTful API container deployed on EC2 providing:
+- Real-time risk predictions via `/process` endpoint
+- Model retraining triggers via `/retraining` endpoint with drift detection
+- Integration with MLflow for model versioning and governance
+- Automated drift detection and retraining orchestration
+
+#### 3. Dashboard Application
+
+Streamlit-based web interface for:
+- Real-time experiment risk visualization
+- Historical trend analysis
+- Model performance monitoring
+- Alert management and investigation
+
+#### 4. Model Training Infrastructure
+
+**SageMaker Training Image** provides:
+- Dockerized training environment for model retraining
+- Integration with processed datasets from S3
+- Artifact storage in MLflow and S3
+- Automated hyperparameter optimization
 
 ### Scalability Considerations
 
 - Serverless architecture for automatic scaling
 - Event-driven processing for efficient resource utilization
 - Multi-layer caching for improved performance
+- Containerized services for easy horizontal scaling
 
 ## Installation
 
 ### Prerequisites
 
-- Python 3.12
-- AWS CLI configured
-- Docker (for local development)
+- Python 3.12 or higher
+- AWS CLI configured with appropriate credentials
+- Docker and Docker Compose (for local deployment)
+- Git
 
 ### Local Development Setup
 
 1. Clone the repository:
 ```bash
 git clone <repository-url>
-cd experiment-tracking
+cd "Capstone Project"
 ```
 
-2. Create virtual environment:
+2. Create and activate virtual environment:
 ```bash
 python -m venv venv
 source venv/bin/activate  # On Windows: venv\Scripts\activate
@@ -381,15 +457,15 @@ source venv/bin/activate  # On Windows: venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
-4. Configure environment variables:
+4. Configure environment variables (if needed):
 ```bash
 cp .env.example .env
-# Edit .env with your configuration
+# Edit .env with your AWS and SendGrid configuration
 ```
 
-### Data Generation
+### Data Generation Setup
 
-Run the data generation scripts in order:
+Run the data generation scripts in sequence from `03-Data` directory:
 
 ```bash
 cd 03-Data
@@ -400,40 +476,74 @@ python 04_generate_queue_logs.py
 python 05_dataset_generator.py
 ```
 
+This generates synthetic lab data simulating real-world experiment workflows for model training and testing.
+
 ## Usage
 
-### Running EDA
+### Reviewing the Final Model
+
+For the complete final model implementation and results:
+
+```bash
+Open 07-Deliverables/ML Final Model.ipynb in Jupyter
+```
+
+### Running EDA Analyses
+
+Explore data patterns across different data sources:
 
 ```bash
 cd 04-EDA
-jupyter notebook EDA_workflow.ipynb
+jupyter notebook EDA_workflow.ipynb      # Workflow log analysis
+jupyter notebook EDA_telemetry.ipynb     # Instrument telemetry analysis
+jupyter notebook EDA_reagent.ipynb       # Reagent usage patterns
+jupyter notebook EDA_queue.ipynb         # Queue congestion analysis
+jupyter notebook EDA_processed_file.ipynb # Final processed feature analysis
 ```
 
-### Training Models
+### Model Experimentation and Training
+
+Review model development process:
 
 ```bash
 cd 05-Experiment
-jupyter notebook "ML Final Model.ipynb"
+jupyter notebook "ML Final Model.ipynb"   # Final production model
+jupyter notebook "ML Model I.ipynb"       # Initial model iteration
+jupyter notebook "ML Model II.ipynb"      # Improved model iteration
+jupyter notebook "ML Model III.ipynb"     # Alternative model approaches
 ```
 
-### Starting the API
+### Starting the Inference API (Production)
+
+Deploy the ML API for real-time predictions:
 
 ```bash
 cd 06-Deployment/Inference_API
 python app.py
 ```
 
-### Running Dashboard
+The API will start on `http://localhost:5000`
+
+### Running the Dashboard Application
+
+Start the interactive monitoring dashboard:
 
 ```bash
 cd 06-Deployment/Experiment_interface
 streamlit run app.py
 ```
 
+The dashboard will open in your default browser
+
 ### API Endpoints
 
-- `POST /process`: Get risk prediction for experiment data
-- `POST /retraining`: Triggers Model Retraining if Drift is detected in the data
+- **POST /process:** Submit experiment data and get risk prediction
+  - Input: Experiment features (workflow, telemetry, reagent, queue data)
+  - Output: Risk score and prediction confidence
+  
+- **POST /retraining:** Triggers model retraining if drift is detected
+  - Input: Current dataset for drift evaluation
+  - Output: Retraining status and updated model metrics
 
 ## Contributing
 
@@ -446,9 +556,37 @@ streamlit run app.py
 ### Development Guidelines
 
 - Follow PEP 8 style guidelines
-- Add tests for new features
-- Update documentation for API changes
+- Add tests for new features and Lambda functions
+- Update documentation for API changes and Lambda modifications
 - Ensure all tests pass before submitting PR
+- For SageMaker training changes, test locally with Docker first
+- Update README with any new deployments or configurations
+
+### Testing
+
+```bash
+# Run unit tests
+pytest tests/
+
+# Test Docker containers locally
+docker build -t experiment-api:latest 06-Deployment/Inference_API/
+docker run -p 5000:5000 experiment-api:latest
+```
+
+## Recent Updates (February 18, 2026)
+
+- ✅ Finalized ML model with XGBoost achieving 0.981 ROC-AUC on test data
+- ✅ Completed comprehensive EDA across all data sources (workflow, telemetry, reagent, queue)
+- ✅ Implemented SageMaker Training Image for automated model retraining
+- ✅ Enhanced Lambda functions for complete ETL pipeline
+- ✅ Added detailed feature importance analysis and interpretation
+- ✅ Project documentation and deliverables finalized
+
+## Known Issues and Future Enhancements
+
+- Model retraining currently requires manual trigger via API endpoint (future: fully automated via SageMaker schedules)
+- Data generation is synthetic (future: integrate with actual lab systems)
+- Dashboard currently supports single Tableau instance (future: multi-tenant support)
 
 ## License
 
