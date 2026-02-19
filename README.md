@@ -355,43 +355,43 @@ The project utilizes GitHub Actions for continuous integration and deployment, w
 ```mermaid
 flowchart LR
     subgraph Source["🔀 Source Control"]
-        GitHub["GitHub<br/>master branch"]
+        GitHub["GitHub<br/>master"]
     end
     
     subgraph Routing["🔀 Path-Based Routing"]
-        PathFilter["Path Filters<br/>Route on Changed Files"]
+        PathFilter["Route on<br/>Changed Files"]
     end
     
-    subgraph Workflows["⚙️ GitHub Actions Workflows"]
-        DeployLambdas["deploy_lambdas.yml<br/>Build & Deploy<br/>Lambda Containers"]
-        DeployMLAPI["deploy_ml_api.yml<br/>Deploy ML API<br/>to EC2 Docker"]
-        DeployWebsite["deploy_website.yml<br/>Deploy Dashboard<br/>to Elastic Beanstalk"]
-        DeploySageMaker["deploy_sagemaker_training.yml<br/>Build & Push<br/>SageMaker Image"]
+    subgraph Workflows["⚙️ Workflows"]
+        DeployLambdas["Lambdas<br/>deploy_lambdas.yml"]
+        DeployMLAPI["ML API<br/>deploy_ml_api.yml"]
+        DeployWebsite["Dashboard<br/>deploy_website.yml"]
+        DeploySageMaker["SageMaker<br/>deploy_sagemaker_training.yml"]
     end
     
-    subgraph AWS["☁️ AWS Deployment Targets"]
-        Lambda["AWS Lambda<br/>Functions"]
-        EC2["EC2 Docker<br/>Container"]
-        Beanstalk["Elastic Beanstalk<br/>Dashboard"]
-        ECRDeploy["ECR Repository<br/>SageMaker Training"]
+    subgraph AWS["☁️ AWS Deployment"]
+        Lambda["Lambda<br/>Functions"]
+        EC2["EC2<br/>Docker"]
+        Beanstalk["Elastic<br/>Beanstalk"]
+        ECRDeploy["ECR<br/>Repository"]
     end
 
     subgraph Monitoring["📊 Monitoring"]
-        Health["Health Checks"]
-        Logs["CloudWatch Logs"]
+        Health["Health<br/>Checks"]
+        Logs["CloudWatch<br/>Logs"]
     end
     
-    GitHub -->|Push Event| PathFilter
+    GitHub -->|Push| PathFilter
     
-    PathFilter -->|Lambda_functions/**| DeployLambdas
-    PathFilter -->|Inference_API/**| DeployMLAPI
-    PathFilter -->|Experiment_interface/**| DeployWebsite
-    PathFilter -->|Sagemaker_Training/**| DeploySageMaker
+    PathFilter -->|Lambda/**| DeployLambdas
+    PathFilter -->|API/**| DeployMLAPI
+    PathFilter -->|Interface/**| DeployWebsite
+    PathFilter -->|Training/**| DeploySageMaker
     
     DeployLambdas -->|Update| Lambda
-    DeployMLAPI -->|Push & Deploy| EC2
+    DeployMLAPI -->|Deploy| EC2
     DeployWebsite -->|Deploy| Beanstalk
-    DeploySageMaker -->|Push Image| ECRDeploy
+    DeploySageMaker -->|Push| ECRDeploy
     
     Lambda -->|Monitor| Health
     EC2 -->|Monitor| Health
