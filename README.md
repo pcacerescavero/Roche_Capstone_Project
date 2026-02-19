@@ -350,102 +350,89 @@ flowchart TB
 
 ### CI/CD Pipeline Architecture
 
-The project utilizes GitHub Actions for continuous integration and deployment, automating testing, containerization, and deployment across all components.
+The project utilizes GitHub Actions for continuous integration and deployment, with automated testing and deployment triggered on push to the master branch.
 
 ```mermaid
 flowchart LR
-    subgraph GitHub["GitHub Repository"]
-        Code["Code Push"]
-        PR["Pull Request"]
+    subgraph Source["🔀 Source Control"]
+        GitHub["GitHub<br/>master branch"]
+    end
+    
+    subgraph Routing["🔀 Path-Based Routing"]
+        PathFilter["Path Filters<br/>Route on Changed Files"]
+    end
+    
+    subgraph Workflows["⚙️ GitHub Actions Workflows"]
+        DeployLambdas["deploy_lambdas.yml<br/>Build & Deploy<br/>Lambda Containers"]
+        DeployMLAPI["deploy_ml_api.yml<br/>Deploy ML API<br/>to EC2 Docker"]
+        DeployWebsite["deploy_website.yml<br/>Deploy Dashboard<br/>to Elastic Beanstalk"]
+        DeploySageMaker["deploy_sagemaker_training.yml<br/>Build & Push<br/>SageMaker Image"]
+    end
+    
+    subgraph AWS["☁️ AWS Deployment Targets"]
+        Lambda["AWS Lambda<br/>Functions"]
+        EC2["EC2 Docker<br/>Container"]
+        Beanstalk["Elastic Beanstalk<br/>Dashboard"]
+        ECRDeploy["ECR Repository<br/>SageMaker Training"]
     end
 
-    subgraph GHA["GitHub Actions CI/CD"]
-        Trigger["Event Trigger<br/>push/PR"]
-        Lint["Lint & Format<br/>Check"]
-        UnitTest["Unit Tests<br/>pytest"]
-        IntTest["Integration<br/>Tests"]
-        DockerBuild["Docker Build"]
-        Security["Security<br/>Scan"]
-        Coverage["Code Coverage<br/>Report"]
+    subgraph Monitoring["📊 Monitoring"]
+        Health["Health Checks"]
+        Logs["CloudWatch Logs"]
     end
-
-    subgraph Registry["Container Registry"]
-        ECR["AWS ECR<br/>Image Repository"]
-    end
-
-    subgraph Deployment["AWS Deployment"]
-        Lambda["Deploy<br/>Lambda Functions"]
-        EC2API["Deploy<br/>Flask API<br/>EC2 Docker"]
-        Beanstalk["Deploy<br/>Dashboard<br/>Elastic Beanstalk"]
-        SageMaker["Push to<br/>SageMaker<br/>Training"]
-    end
-
-    subgraph Monitoring["Post-Deployment"]
-        RunTests["Run Smoke<br/>Tests"]
-        Monitor["Monitor<br/>Metrics"]
-        Alert["Alert on<br/>Failures"]
-    end
-
-    Code -->|Trigger| Trigger
-    PR -->|Trigger| Trigger
-
-    Trigger -->|Run| Lint
-    Lint -->|Pass| UnitTest
-    UnitTest -->|Pass| IntTest
-    IntTest -->|Pass| Security
-    Security -->|Pass| Coverage
-    Coverage -->|Success| DockerBuild
-
-    DockerBuild -->|Push| ECR
-
-    ECR -->|Pull| Lambda
-    ECR -->|Pull| EC2API
-    ECR -->|Pull| Beanstalk
-    ECR -->|Pull| SageMaker
-
-    Lambda -->|Verify| RunTests
-    EC2API -->|Verify| RunTests
-    Beanstalk -->|Verify| RunTests
-
-    RunTests -->|Active| Monitor
-    Monitor -->|Issue| Alert
-
-    Lint -->|Fail| Alert
-    UnitTest -->|Fail| Alert
-    IntTest -->|Fail| Alert
-    Security -->|Fail| Alert
+    
+    GitHub -->|Push Event| PathFilter
+    
+    PathFilter -->|Lambda_functions/**| DeployLambdas
+    PathFilter -->|Inference_API/**| DeployMLAPI
+    PathFilter -->|Experiment_interface/**| DeployWebsite
+    PathFilter -->|Sagemaker_Training/**| DeploySageMaker
+    
+    DeployLambdas -->|Update| Lambda
+    DeployMLAPI -->|Push & Deploy| EC2
+    DeployWebsite -->|Deploy| Beanstalk
+    DeploySageMaker -->|Push Image| ECRDeploy
+    
+    Lambda -->|Monitor| Health
+    EC2 -->|Monitor| Health
+    Beanstalk -->|Monitor| Health
+    Health -->|Log| Logs
 ```
 
-#### CI/CD Workflow Stages
+#### CI/CD Workflow Configuration
 
-1. **Trigger:** Code push or pull request initiates the workflow
-2. **Code Quality:**
-   - Linting and format checking (enforce PEP 8)
-   - Unit tests with pytest
-   - Integration tests for API and Lambda functions
-3. **Security & Coverage:**
-   - Security vulnerability scanning
-   - Code coverage analysis and thresholds
-4. **Containerization:**
-   - Build Docker images for API, Dashboard, and SageMaker
-   - Tag images with commit SHA for traceability
-5. **Registry Push:**
-   - Push images to AWS ECR for centralized management
-6. **Deployment:**
-   - Lambda functions: Direct code deployment
-   - Flask API: Update EC2 Docker container
-   - Dashboard: Deploy to Elastic Beanstalk
-   - SageMaker: Push training image to ECR
-7. **Verification:**
-   - Run smoke tests on deployed services
-   - Monitor health metrics and error rates
-   - Alert on deployment failures
+All workflows trigger on **push to `master` branch** with **path-specific filters** to run only when relevant code changes:
 
-#### GitHub Actions Workflows
+1. **deploy_lambdas.yml** - Deploys serverless Lambda functions
+   - Trigger: Push to `06-Deployment/Lambda_functions/` 
+   - Steps: Checkout → Configure AWS → Login ECR → Build Docker → Push to ECR → Deploy Lambdas
+   - Functions: consolidate_dataset, run_inference, send_email_alert, dashboard_data
 
-- **test.yml:** Runs linting, unit tests, and coverage checks on every push/PR
-- **build-and-deploy.yml:** Builds Docker images and deploys to AWS on PR merge
-- **scheduled-retraining.yml:** Triggers model retraining on schedule via SageMaker
+2. **deploy_ml_api.yml** - Deploys Flask ML API to EC2
+   - Trigger: Push to `06-Deployment/Inference_API/`
+   - Steps: Checkout → Configure AWS → Login ECR → Build Docker → Push to ECR → Update EC2 Container
+   - Endpoint: http://endpoint:5000 (inference and retraining)
+
+3. **deploy_website.yml** - Deploys Streamlit dashboard to Elastic Beanstalk
+   - Trigger: Push to `06-Deployment/Experiment_interface/`
+   - Steps: Checkout → Configure AWS → Install EB CLI → Deploy to Elastic Beanstalk
+   - Interface: Interactive web dashboard for experiment monitoring
+
+4. **deploy_sagemaker_training.yml** - Builds and pushes SageMaker training image
+   - Trigger: Push to `06-Deployment/Sagemaker_Training_Image/`
+   - Steps: Checkout → Configure AWS → Login ECR → Build Docker → Tag → Push to ECR
+   - Usage: SageMaker uses this image for automated model retraining
+
+5. **delete_artifacts.yml** - Manual cleanup of build artifacts
+   - Trigger: Manual workflow dispatch
+   - Steps: Require confirmation → Delete all artifacts from GitHub Actions
+
+#### Deployment Strategy
+
+- **Automated on push:** All deployments run automatically when code is pushed to master with relevant path changes
+- **Path-based filtering:** Only components with code changes are rebuilt and deployed
+- **AWS credentials:** All workflows use GitHub Secrets for AWS authentication
+- **Docker-based:** Services are containerized for consistency across environments
 
 ## Data Pipeline
 
