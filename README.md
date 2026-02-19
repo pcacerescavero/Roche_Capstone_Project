@@ -348,6 +348,105 @@ flowchart TB
 - **GitHub Actions:** Automated testing, building, and deployment workflows
 - **ECR Repositories:** Docker image registry for containerized services
 
+### CI/CD Pipeline Architecture
+
+The project utilizes GitHub Actions for continuous integration and deployment, automating testing, containerization, and deployment across all components.
+
+```mermaid
+flowchart LR
+    subgraph GitHub["GitHub Repository"]
+        Code["Code Push"]
+        PR["Pull Request"]
+    end
+
+    subgraph GHA["GitHub Actions CI/CD"]
+        Trigger["Event Trigger<br/>push/PR"]
+        Lint["Lint & Format<br/>Check"]
+        UnitTest["Unit Tests<br/>pytest"]
+        IntTest["Integration<br/>Tests"]
+        DockerBuild["Docker Build"]
+        Security["Security<br/>Scan"]
+        Coverage["Code Coverage<br/>Report"]
+    end
+
+    subgraph Registry["Container Registry"]
+        ECR["AWS ECR<br/>Image Repository"]
+    end
+
+    subgraph Deployment["AWS Deployment"]
+        Lambda["Deploy<br/>Lambda Functions"]
+        EC2API["Deploy<br/>Flask API<br/>EC2 Docker"]
+        Beanstalk["Deploy<br/>Dashboard<br/>Elastic Beanstalk"]
+        SageMaker["Push to<br/>SageMaker<br/>Training"]
+    end
+
+    subgraph Monitoring["Post-Deployment"]
+        RunTests["Run Smoke<br/>Tests"]
+        Monitor["Monitor<br/>Metrics"]
+        Alert["Alert on<br/>Failures"]
+    end
+
+    Code -->|Trigger| Trigger
+    PR -->|Trigger| Trigger
+
+    Trigger -->|Run| Lint
+    Lint -->|Pass| UnitTest
+    UnitTest -->|Pass| IntTest
+    IntTest -->|Pass| Security
+    Security -->|Pass| Coverage
+    Coverage -->|Success| DockerBuild
+
+    DockerBuild -->|Push| ECR
+
+    ECR -->|Pull| Lambda
+    ECR -->|Pull| EC2API
+    ECR -->|Pull| Beanstalk
+    ECR -->|Pull| SageMaker
+
+    Lambda -->|Verify| RunTests
+    EC2API -->|Verify| RunTests
+    Beanstalk -->|Verify| RunTests
+
+    RunTests -->|Active| Monitor
+    Monitor -->|Issue| Alert
+
+    Lint -->|Fail| Alert
+    UnitTest -->|Fail| Alert
+    IntTest -->|Fail| Alert
+    Security -->|Fail| Alert
+```
+
+#### CI/CD Workflow Stages
+
+1. **Trigger:** Code push or pull request initiates the workflow
+2. **Code Quality:**
+   - Linting and format checking (enforce PEP 8)
+   - Unit tests with pytest
+   - Integration tests for API and Lambda functions
+3. **Security & Coverage:**
+   - Security vulnerability scanning
+   - Code coverage analysis and thresholds
+4. **Containerization:**
+   - Build Docker images for API, Dashboard, and SageMaker
+   - Tag images with commit SHA for traceability
+5. **Registry Push:**
+   - Push images to AWS ECR for centralized management
+6. **Deployment:**
+   - Lambda functions: Direct code deployment
+   - Flask API: Update EC2 Docker container
+   - Dashboard: Deploy to Elastic Beanstalk
+   - SageMaker: Push training image to ECR
+7. **Verification:**
+   - Run smoke tests on deployed services
+   - Monitor health metrics and error rates
+   - Alert on deployment failures
+
+#### GitHub Actions Workflows
+
+- **test.yml:** Runs linting, unit tests, and coverage checks on every push/PR
+- **build-and-deploy.yml:** Builds Docker images and deploys to AWS on PR merge
+- **scheduled-retraining.yml:** Triggers model retraining on schedule via SageMaker
+
 ## Data Pipeline
 
 ### Data Sources
