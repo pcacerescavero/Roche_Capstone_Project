@@ -263,15 +263,40 @@ tableau_url = """
 https://public.tableau.com/views/Roche_G1_Dashboard/Dashboard?:embed=true&:showVizHome=no&:toolbar=yes
 """
 
-# Create centered layout
-left, center, right = st.columns([1, 6, 1])
+st.markdown("""
+<style>
+.tableau-container {
+    display: flex;
+    justify-content: center;
+    width: 100%;
+}
 
-with center:
-    st.components.v1.iframe(
-        tableau_url,
-        height=800,
-        scrolling=False
-    )
+.tableau-inner {
+    width: 1200px;
+    transform-origin: top center;
+}
+
+@media (max-width: 1200px) {
+    .tableau-inner {
+        width: 100%;
+        transform: scale(calc(100vw / 1200));
+    }
+}
+</style>
+""", unsafe_allow_html=True)
+
+st.markdown(f"""
+<div class="tableau-container">
+    <div class="tableau-inner">
+        <iframe 
+            src="{tableau_url}"
+            width="1200"
+            height="900"
+            style="border:none;">
+        </iframe>
+    </div>
+</div>
+""", unsafe_allow_html=True)
 
 # --------------------------------------------------
 # Risk Intelligence Section
