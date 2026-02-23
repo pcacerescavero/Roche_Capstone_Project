@@ -259,44 +259,19 @@ k3.metric("Avg Risk Score", avg_risk)
 st.divider()
 st.subheader("📊 Advanced Analytics Dashboard")
 
-tableau_html = """
-<div class='tableauPlaceholder' id='vizTableau' style='width: 100%; position: relative;'>
-    <noscript>
-        <a href='#'>
-            <img alt='Dashboard'
-                 src='https://public.tableau.com/static/images/Ro/Roche_G1_Dashboard/Dashboard/1.png'
-                 style='border: none; width: 100%;' />
-        </a>
-    </noscript>
-    <object class='tableauViz' style='display:none; width: 100%; height: 800px;'>
-        <param name='host_url' value='https://public.tableau.com/' />
-        <param name='embed_code_version' value='3' />
-        <param name='site_root' value='' />
-        <param name='name' value='Roche_G1_Dashboard/Dashboard' />
-        <param name='tabs' value='no' />
-        <param name='toolbar' value='yes' />
-    </object>
-</div>
-
-<script type='text/javascript'>
-    var divElement = document.getElementById('vizTableau');
-    var vizElement = divElement.getElementsByTagName('object')[0];
-
-    function resizeViz() {
-        vizElement.style.width = "100%";
-        vizElement.style.height = (divElement.offsetWidth * 800 / 1200) + "px";
-    }
-
-    resizeViz();
-    window.addEventListener("resize", resizeViz);
-
-    var scriptElement = document.createElement('script');
-    scriptElement.src = "https://public.tableau.com/javascripts/api/viz_v1.js";
-    vizElement.parentNode.insertBefore(scriptElement, vizElement);
-</script>
+tableau_url = """
+https://public.tableau.com/views/Roche_G1_Dashboard/Dashboard?:embed=true&:showVizHome=no&:toolbar=yes
 """
 
-st.components.v1.html(tableau_html, height=870, scrolling=False)
+# Create centered layout
+left, center, right = st.columns([1, 6, 1])
+
+with center:
+    st.components.v1.iframe(
+        tableau_url,
+        height=800,
+        scrolling=False
+    )
 
 # --------------------------------------------------
 # Risk Intelligence Section
