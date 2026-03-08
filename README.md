@@ -717,7 +717,7 @@ docker build -t experiment-api:latest 06-Deployment/Inference_API/
 docker run -p 5000:5000 experiment-api:latest
 ```
 
-- ## Recent Updates (February 18, 2026)
+- ## Recent Updates (March, 2026)
 
 - ✅ Finalized ML model with LightGBM (holdout ROC-AUC: 0.977, PR-AUC: 0.94, Recall: 0.911)
 - ✅ Completed comprehensive EDA across all data sources (workflow, telemetry, reagent, queue)
