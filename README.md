@@ -498,7 +498,7 @@ Together, these business-aligned attributes—cost minimization, high-risk recal
 - Interaction features
 - Time-series derived metrics
 
-### Model Performance with optimized threshold
+### Model Performance with optimized threshold (test set)
 
 | Metric | XGBoost | LightGBM |
 |--------|---------|----------|
