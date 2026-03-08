@@ -104,6 +104,8 @@ The system helps laboratory managers:
 │       └── retraining.py
 ├── 07-Deliverables/                    # Final project deliverables
 │   └── ML Final Model.ipynb            # Final trained model and results
+│   └── Poster Roche G1.pdf             # Final poster
+│   └── Roche_G1_Dashboard.twb          # Dashboard embeded in Streamlit          
 ├── 00-Backups/                         # Previous versions and backups
 ├── pyproject.toml                      # Project configuration
 ├── requirements.txt                    # Dependencies
